@@ -503,7 +503,7 @@ function taskCard(t) {
     t.start ? `<span>📅 ${period(t.start, t.end)}</span>` : t.dateText ? `<span>📅 ${esc(t.dateText)}</span>` : "",
     t.owner ? `<span>👤 ${esc(t.owner)}</span>` : "",
     t.due ? `<span>기한 ${mdw(t.due)}</span>` : t.dueText ? `<span>${esc(t.dueText)}</span>` : "",
-    t.memo ? `<span>비고: ${esc(t.memo)}</span>` : "",
+    t.memo ? `<span class="memo">비고: ${esc(t.memo)}</span>` : "",
     late ? `<span class="late">기한 지남</span>` : dueToday ? `<span class="late">오늘 마감</span>` : "",
     checkInfo(t.id),
   ].join("");
@@ -754,7 +754,7 @@ function taskForm(task, date) {
       <label>담당부서 *<input name="dept" data-dept-combo autocomplete="off" value="${esc(t.dept || "")}" required maxlength="30" placeholder="예: 재무팀"></label>
       <label>담당자<input name="owner" value="${esc(t.owner || "")}" maxlength="30"></label>
     </div>
-    <label>비고<input name="memo" value="${esc(t.memo || "")}" maxlength="200"></label>
+    <label>비고<textarea name="memo" rows="2" maxlength="500">${esc(t.memo || "")}</textarea></label>
     <div class="sub-edit">
       <div class="sub-edit-head">세부 항목 <small>(날짜를 비우면 업무 날짜를 따릅니다)</small></div>
       <div id="subRows">${(t.subs || []).map((s, i) => subRow(s, i)).join("")}</div>

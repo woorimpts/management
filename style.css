@@ -219,6 +219,7 @@ body.drag-active, body.drag-active * { cursor: grabbing !important; user-select:
 .meta .dept { color: var(--c); font-weight: 500; }
 .meta .late { color: var(--danger); font-weight: 700; }
 .meta .by { color: var(--ok); }
+.meta .memo { white-space: pre-line; flex-basis: 100%; }
 .subs { list-style: none; margin: 6px 0 0 25px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .subs li { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: flex-start; word-break: keep-all; overflow-wrap: anywhere; }
 .subs li::before { content: "·"; flex: none; }
