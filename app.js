@@ -138,7 +138,7 @@ const S = {
   sel: TODAY,
 };
 // 업무 검색 상태
-const Q = { text: "", all: null, at: 0, loading: false, flash: "", flashUntil: 0 };
+const Q = { text: "", flash: "", flashUntil: 0 };
 let db = null;
 const userName = () => $("#userName").value.trim();
 
@@ -672,25 +672,11 @@ function renderExtra() {
 }
 
 // ───────── 업무 검색 ─────────
-// 이번 달 것뿐 아니라 모든 달의 업무를 한 번 불러와(1분간 재사용) 업무명·담당자·부서·비고·세부 항목에서 찾음
-async function loadAllTasks() {
-  if (Q.loading || (Q.all && Date.now() - Q.at < 60000)) return;
-  Q.loading = true;
-  try {
-    const snap = await db.collection("items").where("kind", "==", "task").get();
-    Q.all = (await readDocs(snap.docs)).filter((x) => x.kind === "task");
-    Q.at = Date.now();
-  } catch (e) { console.error(e); }
-  Q.loading = false;
-  if (Q.text) render();
-}
+// 보고 있는 달의 업무에서 업무명·담당자·부서·비고·세부 항목으로 찾음
 const qHas = (v) => !!Q.text && v != null && String(v).toLowerCase().includes(Q.text.toLowerCase());
 const taskHit = (t) => [stripNum(t.title), t.owner, t.dept, t.memo, t.dateText, ...(t.subs || []).map((s) => s.title)].some(qHas);
 function searchTasks() {
-  const map = new Map();
-  (Q.all || []).forEach((t) => map.set(t.id, t));
-  S.tasks.forEach((t) => map.set(t.id, t)); // 이번 달 것은 실시간 최신본으로
-  return [...map.values()].filter(taskHit).sort((a, b) => (a.start || "9").localeCompare(b.start || "9") || (a.title || "").localeCompare(b.title || ""));
+  return S.tasks.filter((t) => taskHit(t)).sort((a, b) => (a.start || "9").localeCompare(b.start || "9") || (a.title || "").localeCompare(b.title || ""));
 }
 function hl(s) {
   s = String(s ?? "");
@@ -709,7 +695,7 @@ function renderSearch() {
   const r = searchTasks();
   const items = r.map((t) => {
     const subs = (t.subs || []).filter((s) => qHas(s.title));
-    const done = S.checks[t.id] ? isDone(t.id) : false;
+    const done = isDone(t.id);
     return `<button class="s-item ${done ? "done" : ""}" data-search-go="${esc(t.id)}" style="--c:${color(t.dept)}">
       <div class="s-title">${hl(stripNum(t.title))}</div>
       <div class="meta"><span class="dept">${hl(t.dept || "부서 미지정")}</span><span>📅 ${t.start ? period(t.start, t.end) : t.dateText ? hl(t.dateText) : "날짜 미정"}</span>${t.owner ? `<span>👤 ${hl(t.owner)}</span>` : ""}${done ? '<span class="by">✓ 완료</span>' : ""}</div>
@@ -717,28 +703,27 @@ function renderSearch() {
       ${subs.length ? `<div class="s-sub">세부: ${subs.map((s) => hl(s.title)).join(", ")}</div>` : ""}</button>`;
   }).join("");
   box.innerHTML = `<div class="panel-head"><div><h2>🔍 검색 결과 <span class="s-count">${r.length}건</span></h2>
-      <p>‘${esc(Q.text)}’ · ${Q.all ? "모든 달에서 찾았습니다" : "다른 달 업무 불러오는 중…"}</p></div>
+      <p>‘${esc(Q.text)}’ · ${+S.month.slice(5)}월 업무에서 찾았습니다</p></div>
       <button class="small-btn" data-search-clear>닫기</button></div>
-    <div class="s-list">${items || `<div class="empty">‘${esc(Q.text)}’에 해당하는 업무가 없습니다.</div>`}</div>`;
+    <div class="s-list">${items || `<div class="empty">${+S.month.slice(5)}월에는 ‘${esc(Q.text)}’에 해당하는 업무가 없습니다.</div>`}</div>`;
 }
 function setSearch(text) {
   Q.text = text.trim();
   if ($("#searchInput").value.trim() !== Q.text) $("#searchInput").value = Q.text;
-  if (Q.text) { loadAllTasks(); if (S.view !== "calendar") { S.view = "calendar"; store("view", S.view); } }
+  if (Q.text) { if (S.view !== "calendar") { S.view = "calendar"; store("view", S.view); } }
   render();
 }
 function goSearchResult(id) {
-  const t = S.tasks.find((x) => x.id === id) || (Q.all || []).find((x) => x.id === id);
+  const t = S.tasks.find((x) => x.id === id);
   if (!t) return;
   if (t.start) {
     const d = t.start;
-    Q.flash = d; Q.flashUntil = Date.now() + 1600;
-    if (d.slice(0, 7) !== S.month) setMonth(d.slice(0, 7), d); else { S.sel = d; render(); }
-    const cell = $(`.cell[data-date="${d}"]`);
+    Q.flashUntil = Date.now() + 1600;
+    // 여러 달에 걸친 업무는 이번 달 안의 첫날로
+    S.sel = d < S.month + "-01" ? S.month + "-01" : d; Q.flash = S.sel; render();
+    const cell = $(`.cell[data-date="${S.sel}"]`);
     if (cell) cell.scrollIntoView({ behavior: "smooth", block: "center" });
   } else {
-    const m = (t.months || []).find((x) => /^\d{4}-\d{2}$/.test(x));
-    if (m && m !== S.month) setMonth(m);
     $("#extra").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
