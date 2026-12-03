@@ -520,3 +520,16 @@ body.modal-open { overflow: hidden; }
   .chat-list { height: 300px; padding: 8px 10px; }
   .msg { max-width: 88%; }
 }
+
+/* ── 새 기능 안내 ── */
+.news-box {
+  position: fixed; right: 20px; bottom: 20px; z-index: 70; width: min(360px, calc(100vw - 32px));
+  background: #fff8d8; color: #1c2129; border: 1px solid #ecd77c; border-radius: 12px; padding: 14px 16px 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.18); font-size: 13px; line-height: 1.6;
+}
+.news-box b { display: block; font-size: 14px; margin-bottom: 4px; padding-right: 20px; }
+.news-box p { margin: 0 0 10px; color: #4a4f57; }
+.news-x { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border: 0; background: none; color: #6a7280; padding: 0; }
+.news-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.news-box .small-btn { background: #fff; color: #1c2129; border-color: #e2d39a; }
+.news-box .small-btn.primary { background: #2f6fde; color: #fff; border-color: #2f6fde; }

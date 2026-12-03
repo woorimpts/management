@@ -1602,11 +1602,28 @@ function wireChat() {
   });
 }
 
+// ───────── 새 기능 안내 (정해진 날짜에만, 닫으면 이 기기에서는 다시 안 뜸) ─────────
+const NEWS = { date: "2026-12-03", key: "news-search", title: "🔍 업무 검색 기능이 추가되었습니다",
+  body: "오른쪽 위 검색창에 키워드를 입력하면 보고 있는 달의 업무 중 업무명·담당자·부서·비고·세부 항목에 그 단어가 들어간 업무를 찾아 줍니다.<br>결과를 누르면 달력의 그 날짜로 이동합니다." };
+function showNews() {
+  if (TODAY !== NEWS.date || store(NEWS.key) === "1") return;
+  const box = document.createElement("div");
+  box.className = "news-box"; box.setAttribute("role", "status");
+  box.innerHTML = `<button class="news-x" aria-label="닫기">✕</button><b>${NEWS.title}</b><p>${NEWS.body}</p>
+    <div class="news-actions"><button class="small-btn" data-news-try>검색해 보기</button><button class="small-btn primary" data-news-ok>확인</button></div>`;
+  const close = () => { store(NEWS.key, "1"); box.remove(); };
+  box.querySelector(".news-x").onclick = close;
+  box.querySelector("[data-news-ok]").onclick = close;
+  box.querySelector("[data-news-try]").onclick = () => { close(); $("#searchInput").focus(); };
+  document.body.appendChild(box);
+}
+
 // ───────── 시작 ─────────
 async function boot() {
   wireEvents();
   wireChat();
   render();
+  showNews();
   try {
     if (!window.FIREBASE_CONFIG) throw new Error("no config");
     await loadScript(`https://www.gstatic.com/firebasejs/${FIREBASE_VER}/firebase-app-compat.js`);
