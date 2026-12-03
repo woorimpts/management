@@ -137,6 +137,8 @@ const S = {
   view: store("view") || "calendar",
   sel: TODAY,
 };
+// 업무 검색 상태
+const Q = { text: "", all: null, at: 0, loading: false, flash: "", flashUntil: 0 };
 let db = null;
 const userName = () => $("#userName").value.trim();
 
@@ -404,6 +406,7 @@ function render() {
   renderFilters();
   if (S.view === "calendar") { renderCalendar(); renderPanel(); renderPeople(); renderAllPersonal(); } else renderList();
   renderExtra();
+  renderSearch();
 }
 
 function renderSummary() {
@@ -475,14 +478,14 @@ function renderCalendar() {
         <input type="checkbox" data-pcheck="${esc(p.id)}" ${p.done ? "checked" : ""} ${isMine(p) ? "" : "disabled"}><i class="av-s">${esc(initial(p.name).slice(-1))}</i>${pUrgent(p) ? urgTag(p.end || p.start) : ""}<span>${p.private ? "🔒" : ""}${esc(p.title)}</span></label>`).join("");
     const chips = list.slice(0, budget).map((e) => {
       const done = isDone(e.id);
-      return `<label class="task-chip ${done ? "done" : ""} ${isLate(e) ? "late" : ""} ${isUrgent(e) ? "urgent" : ""}" style="--c:${color(e.task.dept)}" title="${esc(e.task.dept + " · " + (e.sub ? stripNum(e.task.title) + " › " : "") + e.title)}${done ? "" : DRAG_TIP}"
+      return `<label class="task-chip ${done ? "done" : ""} ${isLate(e) ? "late" : ""} ${isUrgent(e) ? "urgent" : ""} ${Q.text && taskHit(e.task) ? "hit" : ""}" style="--c:${color(e.task.dept)}" title="${esc(e.task.dept + " · " + (e.sub ? stripNum(e.task.title) + " › " : "") + e.title)}${done ? "" : DRAG_TIP}"
         ${done ? "" : `data-drag="${e.sub ? "sub" : "task"}" data-id="${esc(e.id)}" data-task="${esc(e.task.id)}"`}>
         <input type="checkbox" data-check="${esc(e.id)}" ${done ? "checked" : ""}>${isUrgent(e) ? urgTag(e.end) : ""}<span>${esc(stripNum(e.title))}</span></label>`;
     }).join("");
     const hidden = list.length - Math.min(list.length, budget) + (pers.length - pShow.length);
     const more = hidden > 0 ? `<div class="more" title="누르면 오른쪽에 이 날 업무가 모두 나옵니다. 거기서 끌어 옮길 수 있습니다">+${hidden}건 더보기</div>` : "";
     const dots = `<div class="dots">${vacs.length ? '<i class="vac"></i>' : ""}${pers.slice(0, 3).map((p) => `<i class="me" style="--c:${personColor(p.name)}"></i>`).join("")}${list.slice(0, 7).map((e) => `<i style="--c:${color(e.task.dept)}" class="${isDone(e.id) ? "done" : ""}"></i>`).join("")}</div>`;
-    html += `<div class="${cls}" data-date="${ds}"><div class="dhead"><span class="dnum">${d.getDate()}</span>${count}</div>${vacHtml}${chips}${pChips}${more}${dots}</div>`;
+    html += `<div class="${cls}${ds === Q.flash && Date.now() < Q.flashUntil ? " flash" : ""}" data-date="${ds}"><div class="dhead"><span class="dnum">${d.getDate()}</span>${count}</div>${vacHtml}${chips}${pChips}${more}${dots}</div>`;
   }
   $("#calGrid").innerHTML = html;
 }
@@ -666,6 +669,78 @@ function renderExtra() {
   const host = S.view === "calendar" ? $("#mainCol") : $("#listView").parentNode;
   if (S.view === "calendar") { if (extra.parentNode !== host) host.appendChild(extra); }
   else if (extra.previousElementSibling !== $("#listView")) $("#listView").after(extra);
+}
+
+// ───────── 업무 검색 ─────────
+// 이번 달 것뿐 아니라 모든 달의 업무를 한 번 불러와(1분간 재사용) 업무명·담당자·부서·비고·세부 항목에서 찾음
+async function loadAllTasks() {
+  if (Q.loading || (Q.all && Date.now() - Q.at < 60000)) return;
+  Q.loading = true;
+  try {
+    const snap = await db.collection("items").where("kind", "==", "task").get();
+    Q.all = (await readDocs(snap.docs)).filter((x) => x.kind === "task");
+    Q.at = Date.now();
+  } catch (e) { console.error(e); }
+  Q.loading = false;
+  if (Q.text) render();
+}
+const qHas = (v) => !!Q.text && v != null && String(v).toLowerCase().includes(Q.text.toLowerCase());
+const taskHit = (t) => [stripNum(t.title), t.owner, t.dept, t.memo, t.dateText, ...(t.subs || []).map((s) => s.title)].some(qHas);
+function searchTasks() {
+  const map = new Map();
+  (Q.all || []).forEach((t) => map.set(t.id, t));
+  S.tasks.forEach((t) => map.set(t.id, t)); // 이번 달 것은 실시간 최신본으로
+  return [...map.values()].filter(taskHit).sort((a, b) => (a.start || "9").localeCompare(b.start || "9") || (a.title || "").localeCompare(b.title || ""));
+}
+function hl(s) {
+  s = String(s ?? "");
+  const q = Q.text.toLowerCase(), lo = s.toLowerCase();
+  if (!q) return esc(s);
+  let out = "", i = 0, j;
+  while ((j = lo.indexOf(q, i)) >= 0) { out += esc(s.slice(i, j)) + `<mark>${esc(s.slice(j, j + q.length))}</mark>`; i = j + q.length; }
+  return out + esc(s.slice(i));
+}
+function renderSearch() {
+  const box = $("#searchPanel");
+  $("#searchBox").classList.toggle("has", !!Q.text);
+  $("#calendarView").classList.toggle("searching", !!Q.text);
+  if (!Q.text) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  const r = searchTasks();
+  const items = r.map((t) => {
+    const subs = (t.subs || []).filter((s) => qHas(s.title));
+    const done = S.checks[t.id] ? isDone(t.id) : false;
+    return `<button class="s-item ${done ? "done" : ""}" data-search-go="${esc(t.id)}" style="--c:${color(t.dept)}">
+      <div class="s-title">${hl(stripNum(t.title))}</div>
+      <div class="meta"><span class="dept">${hl(t.dept || "부서 미지정")}</span><span>📅 ${t.start ? period(t.start, t.end) : t.dateText ? hl(t.dateText) : "날짜 미정"}</span>${t.owner ? `<span>👤 ${hl(t.owner)}</span>` : ""}${done ? '<span class="by">✓ 완료</span>' : ""}</div>
+      ${qHas(t.memo) ? `<div class="s-sub">비고: ${hl(t.memo.replace(/\s*\n\s*/g, " / "))}</div>` : ""}
+      ${subs.length ? `<div class="s-sub">세부: ${subs.map((s) => hl(s.title)).join(", ")}</div>` : ""}</button>`;
+  }).join("");
+  box.innerHTML = `<div class="panel-head"><div><h2>🔍 검색 결과 <span class="s-count">${r.length}건</span></h2>
+      <p>‘${esc(Q.text)}’ · ${Q.all ? "모든 달에서 찾았습니다" : "다른 달 업무 불러오는 중…"}</p></div>
+      <button class="small-btn" data-search-clear>닫기</button></div>
+    <div class="s-list">${items || `<div class="empty">‘${esc(Q.text)}’에 해당하는 업무가 없습니다.</div>`}</div>`;
+}
+function setSearch(text) {
+  Q.text = text.trim();
+  if ($("#searchInput").value.trim() !== Q.text) $("#searchInput").value = Q.text;
+  if (Q.text) { loadAllTasks(); if (S.view !== "calendar") { S.view = "calendar"; store("view", S.view); } }
+  render();
+}
+function goSearchResult(id) {
+  const t = S.tasks.find((x) => x.id === id) || (Q.all || []).find((x) => x.id === id);
+  if (!t) return;
+  if (t.start) {
+    const d = t.start;
+    Q.flash = d; Q.flashUntil = Date.now() + 1600;
+    if (d.slice(0, 7) !== S.month) setMonth(d.slice(0, 7), d); else { S.sel = d; render(); }
+    const cell = $(`.cell[data-date="${d}"]`);
+    if (cell) cell.scrollIntoView({ behavior: "smooth", block: "center" });
+  } else {
+    const m = (t.months || []).find((x) => /^\d{4}-\d{2}$/.test(x));
+    if (m && m !== S.month) setMonth(m);
+    $("#extra").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 // ───────── 모달 ─────────
@@ -1431,6 +1506,8 @@ function wireEvents() {
       $("#dayPanel").scrollIntoView({ behavior: "smooth", block: "nearest" });
       return;
     }
+    if (t.closest("[data-search-clear]")) { setSearch(""); $("#searchInput").focus(); return; }
+    if ((el = t.closest("[data-search-go]"))) { goSearchResult(el.dataset.searchGo); return; }
     if (t.closest("#uploadBtn")) { uploadForm(); return; }
     if (t.closest("#downloadBtn")) { downloadMonth(); return; }
     if ((el = t.closest("[data-dept]"))) {
@@ -1452,6 +1529,9 @@ function wireEvents() {
 
   $("#hideDone").addEventListener("change", (e) => { S.hideDone = e.target.checked; store("hideDone", S.hideDone ? "1" : "0"); render(); });
   $("#showVac").addEventListener("change", (e) => { S.showVac = e.target.checked; store("showVac", S.showVac ? "1" : "0"); render(); });
+  const si = $("#searchInput");
+  si.addEventListener("input", () => setSearch(si.value));
+  si.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { ev.preventDefault(); setSearch(""); } });
   $("#prevMonth").addEventListener("click", () => shiftMonth(-1));
   $("#nextMonth").addEventListener("click", () => shiftMonth(1));
   $("#todayBtn").addEventListener("click", () => setMonth(TODAY.slice(0, 7), TODAY));
