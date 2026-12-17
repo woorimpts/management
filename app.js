@@ -6,7 +6,7 @@
  *               { kind: member,  months: ["member"]  } 직원 이름 목록
  *               { kind: profile, months: ["profile"] } 개인 비밀번호 확인값
  *               { kind: chat,    months: ["chat-2026-11"] } 팀 채팅 메시지 (보낸 달 기준)
- *               { kind: closing, months: ["closing"] } 결산·주총 일정 (closing.js, 결산 전용 화면에서만 표시)
+ *               { kind: note,    months: ["closing"] } 결산·주총 일정 (closing.js, 내용에 cl:1, 결산 전용 화면에서만 표시)
  *      checks : { months, item, iv, ct, at }   (문서 ID = 업무 ID)
  */
 

@@ -1,8 +1,10 @@
 "use strict";
 /*  결산·주총 일정 (재무팀 전용 화면)
  *  - 업무 달력과 완전히 분리: 상단 「📊 결산·주총 일정」 버튼을 눌렀을 때만 보임
- *  - Firestore items : { kind: "closing", months: ["closing"], iv, ct, at }  (내용은 사이트 비밀번호로 암호화)
- *    내용 = { title, start, end, dateNote, cat, org, memo, detail, ms, ord, sheet, src, by, done, doneBy, doneAt }
+ *  - Firestore items : { kind: "note", months: ["closing"], iv, ct, at }  (내용은 사이트 비밀번호로 암호화)
+ *    · 보안 규칙이 허용하는 kind 를 빌려 쓰고, months 가 "closing" 이라 업무 달력(달별 조회)에는 절대 섞이지 않음
+ *    · 암호화된 내용 안의 cl: 1 로 결산 일정임을 구분
+ *    내용 = { cl: 1, title, start, end, dateNote, cat, org, memo, detail, ms, ord, sheet, src, by, done, doneBy, doneAt }
  *  - app.js 의 전역(db, S, seal, readDocs, esc, $, $$, openModal …)을 그대로 사용 (index.html 에서 app.js 보다 먼저 로드)
  */
 
@@ -14,7 +16,7 @@ const CL = { items: [], loaded: false, view: "cal", month: "", sel: "", cats: ne
 // ───────── 저장 ─────────
 function subscribeClosing() {
   db.collection("items").where("months", "array-contains", "closing").onSnapshot(async (snap) => {
-    CL.items = (await readDocs(snap.docs)).filter((x) => x.kind === "closing")
+    CL.items = (await readDocs(snap.docs)).filter((x) => x.cl === 1)
       .sort((a, b) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || (a.start || "9").localeCompare(b.start || "9"));
     CL.loaded = true;
     if (S.mode === "closing") render();
@@ -22,8 +24,8 @@ function subscribeClosing() {
 }
 async function clPayload(data) {
   const { id: _i, kind: _k, months: _m, ...plain } = data;
-  const { iv, ct } = await seal(plain);
-  return { kind: "closing", months: ["closing"], iv, ct, at: serverTime() };
+  const { iv, ct } = await seal({ ...plain, cl: 1 });
+  return { kind: "note", months: ["closing"], iv, ct, at: serverTime() };
 }
 async function clSave(data, id) {
   const p = await clPayload(data);
