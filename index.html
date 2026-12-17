@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=28">
 </head>
 <body class="locked">
   <div id="lock" class="lock">
@@ -49,7 +49,7 @@
       <button class="btn" data-add-note="">📢 공지 등록</button>
       <button class="btn" id="uploadBtn">📤 엑셀 업로드</button>
       <button class="btn" id="downloadBtn">📥 엑셀 다운로드</button>
-      <button class="btn closing-btn" data-cl-open>📊 결산·주총 일정</button>
+      <button class="btn closing-btn" data-cl-toggle title="결산·주총 일정만 관리하는 달력 보기">📊 결산·주총 일정</button>
       <div class="search-box" id="searchBox">
         <span class="s-ic" aria-hidden="true">🔍</span>
         <input id="searchInput" type="search" placeholder="업무 검색 (업무명·담당자·부서·비고)" autocomplete="off" aria-label="업무 검색">
@@ -107,9 +107,9 @@
   <div id="modal" class="modal" hidden><div class="modal-card" role="dialog" aria-modal="true"></div></div>
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="firebase-config.js?v=27"></script>
-  <script src="lock.js?v=27"></script>
-  <script src="closing.js?v=27"></script>
-  <script src="app.js?v=27"></script>
+  <script src="firebase-config.js?v=28"></script>
+  <script src="lock.js?v=28"></script>
+  <script src="closing.js?v=28"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>

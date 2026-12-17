@@ -64,7 +64,7 @@ function renderClosing() {
   const nextMs = ms.find((e) => !e.done && e.start >= TODAY);
 
   const head = `<div class="cl-bar">
-      <button class="btn" data-cl-close>📅 업무 달력으로</button>
+      <button class="btn closing-btn on" data-cl-toggle title="다시 누르면 업무 달력으로 돌아갑니다">📊 결산·주총 일정 <span class="x">✕</span></button>
       <button class="btn primary" data-cl-add>+ 결산 일정 추가</button>
       <button class="btn" data-cl-upload>📤 결산 엑셀 업로드</button>
     </div>
@@ -308,8 +308,7 @@ function wireClosing() {
   document.addEventListener("click", (ev) => {
     const t = ev.target; let el;
     if (t.closest("#modal")) return;
-    if (t.closest("[data-cl-open]")) { setMode("closing"); return; }
-    if (t.closest("[data-cl-close]")) { setMode("main"); return; }
+    if (t.closest("[data-cl-toggle]")) { setMode(S.mode === "closing" ? "main" : "closing"); return; }
     if (S.mode !== "closing") return;
     if ((el = t.closest("[data-cl-add]"))) { clForm(null, el.dataset.clAdd || ""); return; }
     if (t.closest("[data-cl-upload]")) { clUploadForm(); return; }
