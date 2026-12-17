@@ -690,3 +690,20 @@ body.closing-mode .wrap { padding-top: 10px; }
 
 .cl-bar .cl-search { flex: 0 1 260px; margin-left: 8px; }
 .cl-bar .switch { white-space: nowrap; }
+
+/* 업무 목록 (엑셀 형식) */
+.list-view .task-sheet { grid-column: 1 / -1; }
+.sheet-sum { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 10px; }
+.task-xl td.dept { text-align: center; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 7%, var(--surface)); border-left: 4px solid var(--c); }
+.task-xl td.dept small { display: block; font-weight: 500; color: var(--muted); font-size: 11px; }
+.task-xl td.memo { white-space: pre-line; font-size: 12px; text-align: left; font-weight: 400; }
+.task-xl tr.late td.t::after { content: none; }
+.task-xl tr.late td.t > span::after { content: " 기한 지남"; font-size: 10.5px; color: var(--danger); font-weight: 700; }
+.task-xl tr.late td.d { color: var(--danger); }
+.task-xl tbody tr:hover td.dept { background: color-mix(in srgb, var(--c) 7%, var(--surface)); }
+.xl-subs { margin: 3px 0 0; padding-left: 16px; font-weight: 500; font-size: 12px; color: var(--muted); text-decoration: none; }
+.xl-subs li.done { text-decoration: line-through; }
+.xl-subs input { width: 13px; height: 13px; vertical-align: -2px; margin: 0; }
+.cl-xl tr.done td.t .xl-subs { text-decoration: none; }
+.task-xl tr.done td.t { text-decoration: none; }
+.task-xl tr.done td.t > span { text-decoration: line-through; }

@@ -636,17 +636,52 @@ function renderAllPersonal() {
     <div class="all-list">${on.length ? groups : '<div class="empty">위 목록에서 사람을 체크하세요.</div>'}</div>`;
 }
 
+// 업무 목록 = 엑셀 형식 표 (결산 목록과 같은 모양). 담당부서 칸·같은 날짜 칸을 세로로 합침
+COL_DEFS.taskColW = [["dept", 110], ["d", 92], ["t", 420], ["ow", 80], ["memo", 260], ["ok", 86], ["ed", 36]];
+const listDate = (t) => (!t.start ? t.dateText || "날짜 미정" : !t.end || t.end === t.start ? mdw(t.start) : `${mdw(t.start)}\n~\n${mdw(t.end)}`);
 function renderList() {
-  const ds = DEPTS.filter((d) => deptOk(d) && S.tasks.some((t) => t.dept === d));
-  if (S.tasks.some((t) => !t.dept) && S.dept === "all") ds.push("");
-  let html = ds.map((d) => {
-    const ts = S.tasks.filter((t) => (t.dept || "") === d && !(S.hideDone && isDone(t.id)))
-      .sort((a, b) => isDone(a.id) - isDone(b.id) || (a.start || "9").localeCompare(b.start || "9"));
-    const all = checkables().filter((i) => (i.dept || "") === d);
-    const doneN = all.filter((i) => isDone(i.id)).length;
-    return `<section class="group" style="--c:${color(d)}"><h3><i></i>${esc(d || "부서 미지정")}<small>${doneN}/${all.length} 완료</small></h3>
-      <div class="body">${ts.map(taskCard).join("") || '<div class="empty">표시할 업무가 없습니다.</div>'}</div></section>`;
-  }).join("");
+  const order = (d) => { const i = DEPTS.indexOf(d); return i < 0 ? 999 : i; };
+  const rows = S.tasks.filter((t) => deptOk(t.dept) && !(S.hideDone && isDone(t.id)))
+    .sort((a, b) => order(a.dept || "") - order(b.dept || "") || (a.start || "9").localeCompare(b.start || "9") || stripNum(a.title).localeCompare(stripNum(b.title)));
+  let html = "";
+  if (rows.length) {
+    const W = colW("taskColW"), deptKey = (t) => t.dept || "", dk = (t) => deptKey(t) + "|" + listDate(t);
+    const span = (k, key) => { let n = k; while (n < rows.length && key(rows[n]) === key(rows[k])) n++; return n - k; };
+    const [y, m] = S.month.split("-");
+    const allChk = checkables().filter((i) => deptOk(i.dept));
+    let body = "";
+    rows.forEach((t, k) => {
+      const done = isDone(t.id), end = t.end || t.start;
+      const late = !done && t.start && end < TODAY, today = t.start && t.start <= TODAY && TODAY <= end;
+      const c = color(t.dept);
+      let deptCell = "";
+      if (k === 0 || deptKey(rows[k - 1]) !== deptKey(t)) {
+        const ck = checkables().filter((i) => (i.dept || "") === deptKey(t));
+        deptCell = `<td class="dept" rowspan="${span(k, deptKey)}" style="--c:${c}">${esc(t.dept || "부서 미지정")}<small>${ck.filter((i) => isDone(i.id)).length}/${ck.length} 완료</small></td>`;
+      }
+      const dateCell = k === 0 || dk(rows[k - 1]) !== dk(t) ? `<td class="d" rowspan="${span(k, dk)}">${esc(listDate(t))}</td>` : "";
+      const subs = (t.subs || []).length ? `<ul class="xl-subs">${t.subs.map((s) => {
+        if (!s.own) return `<li>${esc(s.title)}${s.dateText ? ` <small>(${esc(s.dateText)})</small>` : ""}</li>`;
+        const sd = isDone(s.id);
+        return `<li class="${sd ? "done" : ""}"><label><input type="checkbox" data-check="${esc(s.id)}" ${sd ? "checked" : ""}> ${esc(s.title)}</label> <small>${period(s.start, s.end)}</small></li>`;
+      }).join("")}</ul>` : "";
+      const by = done && S.checks[t.id] && S.checks[t.id].by;
+      body += `<tr class="${done ? "done" : ""} ${late ? "late" : ""} ${today ? "today" : ""}" data-task-row="${esc(t.id)}" style="--c:${c}">${deptCell}${dateCell}
+        <td class="t"><span>${esc(stripNum(t.title))}</span>${subs}</td>
+        <td class="ow">${t.owner ? esc(t.owner) : '<span class="none">-</span>'}</td><td class="memo">${esc(t.memo || "")}</td>
+        <td class="ok"><input type="checkbox" data-check="${esc(t.id)}" ${done ? "checked" : ""} aria-label="완료">${done ? '<span class="okt">ok</span>' : ""}${by ? `<small>${esc(by)}</small>` : ""}</td>
+        <td class="ed"><button class="edit-btn" data-edit-task="${esc(t.id)}" title="수정/삭제" aria-label="수정">✎</button></td></tr>`;
+    });
+    const cols = COL_DEFS.taskColW;
+    html += `<div class="cl-sheet task-sheet"><div class="cl-sheet-head"><h3>${+y}년 ${+m}월 ${esc($(".brand h1").textContent)}</h3>
+        <span class="sheet-sum">업무 ${rows.length}건 · 완료 ${allChk.filter((i) => isDone(i.id)).length}/${allChk.length}
+        <button class="small-btn" data-cl-wreset="taskColW" title="조절한 열 너비를 처음대로">↔ 열 너비 초기화</button></span></div>
+      <div class="cl-sheet-scroll"><table class="cl-xl task-xl" data-wkey="taskColW" style="width:${cols.reduce((n, [k]) => n + W[k], 0)}px">
+      <colgroup>${cols.map(([k]) => `<col data-col="${k}" style="width:${W[k]}px">`).join("")}</colgroup>
+      <thead><tr><th>담당부서${rzHandle("dept")}</th><th>일&nbsp;&nbsp;자${rzHandle("d")}</th><th>업 무 내 용${rzHandle("t")}</th><th>담당자${rzHandle("ow")}</th><th>비&nbsp;&nbsp;고${rzHandle("memo")}</th><th>완료여부${rzHandle("ok")}</th><th></th></tr></thead>
+      <tbody>${body}</tbody></table></div>
+      <div class="cl-foot">✎ 또는 줄을 더블클릭하면 수정 · 머리줄 칸 경계를 끌어 열 너비 조절</div></div>`;
+  }
   const vacs = S.showVac ? S.vacs.filter((v) => S.dept === "all" || !v.dept || v.dept === S.dept) : [];
   if (vacs.length) html += `<section class="group"><h3>🌴 이번 달 휴가<small>${vacs.length}건</small></h3><div class="body">${vacs.map(vacCard).join("")}</div></section>`;
   const pers = S.personal.filter((p) => personOn(p.name) && !(S.hideDone && p.done)).sort((a, b) => pRank(a) - pRank(b) || isMine(b) - isMine(a) || (a.start || "").localeCompare(b.start || ""));
@@ -1514,6 +1549,11 @@ function wireEvents() {
   });
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#modal").hidden) closeModal(); });
   wireDrag();
+  document.addEventListener("dblclick", (ev) => {
+    if (S.mode !== "main" || ev.target.closest("input,button,a,label")) return;
+    const row = ev.target.closest("[data-task-row]");
+    if (row) { window.getSelection && window.getSelection().removeAllRanges(); taskForm(S.tasks.find((x) => x.id === row.dataset.taskRow)); }
+  });
   document.addEventListener("submit", (ev) => { if (ev.target.id === "memberForm") { ev.preventDefault(); addMember(ev.target); } });
 
   $("#hideDone").addEventListener("change", (e) => { S.hideDone = e.target.checked; store("hideDone", S.hideDone ? "1" : "0"); render(); });
