@@ -208,11 +208,44 @@ function clList() {
       <td class="ow ex">${e.owner ? clHl(e.owner) : '<span class="none">-</span>'}</td>
       <td class="ed ex"><button class="edit-btn" data-cl-edit="${esc(e.id)}" title="수정/삭제" aria-label="수정">✎</button></td></tr>`;
   });
-  return bar + `<div class="cl-sheet"><h3>${esc(sheet)}</h3><div class="cl-sheet-scroll"><table class="cl-xl"><thead><tr>
+  const W = clColW(), rz = (k) => `<span class="rz" data-cl-rz="${k}" title="끌어서 열 너비 조절 · 더블클릭하면 기본 너비"></span>`;
+  return bar + `<div class="cl-sheet"><div class="cl-sheet-head"><h3>${esc(sheet)}</h3><button class="small-btn" data-cl-wreset title="조절한 열 너비를 처음대로">↔ 열 너비 초기화</button></div>
+    <div class="cl-sheet-scroll"><table class="cl-xl" style="width:${CL_COLS.reduce((n, [k]) => n + W[k], 0)}px">
+    <colgroup>${CL_COLS.map(([k]) => `<col data-col="${k}" style="width:${W[k]}px">`).join("")}</colgroup><thead><tr>
       <th class="pk ex"><input type="checkbox" data-cl-pickall ${allOn ? "checked" : ""} title="보이는 일정 모두 선택" aria-label="모두 선택"></th>
-      <th colspan="3">일&nbsp;&nbsp;&nbsp;&nbsp;자</th><th>내&nbsp;&nbsp;&nbsp;&nbsp;용</th><th>관련기관</th><th>비&nbsp;&nbsp;고</th><th>기타 유의사항</th><th>완료여부</th><th class="ex">담당자</th><th class="ex"></th></tr></thead>
+      <th colspan="3">일&nbsp;&nbsp;&nbsp;&nbsp;자${rz("d")}</th><th>내&nbsp;&nbsp;&nbsp;&nbsp;용${rz("t")}</th><th>관련기관${rz("org")}</th><th>비&nbsp;&nbsp;고${rz("memo")}</th><th>기타 유의사항${rz("g")}</th><th>완료여부${rz("ok")}</th><th class="ex">담당자${rz("ow")}</th><th class="ex"></th></tr></thead>
     <tbody>${h || `<tr><td colspan="11" class="empty">해당하는 일정이 없습니다.</td></tr>`}</tbody></table></div>
     <div class="cl-foot">* 일정 미정의 경우 확정시 수정 반영합니다.</div></div>`;
+}
+// 목록 열 너비 (끌어서 조절, 이 기기에 기억)
+const CL_COLS = [["pk", 34], ["y", 54], ["m", 42], ["d", 86], ["t", 300], ["org", 130], ["memo", 120], ["g", 400], ["ok", 70], ["ow", 80], ["ed", 36]];
+function clColW() {
+  let saved = {}; try { saved = JSON.parse(store("clColW") || "{}"); } catch (e) { saved = {}; }
+  return Object.fromEntries(CL_COLS.map(([k, w]) => [k, +saved[k] > 0 ? +saved[k] : w]));
+}
+function wireColResize() {
+  let drag = null;
+  document.addEventListener("mousedown", (ev) => {
+    const h = ev.target.closest("[data-cl-rz]"); if (!h) return;
+    ev.preventDefault();
+    const k = h.dataset.clRz, col = $(`.cl-xl col[data-col="${k}"]`), table = $(".cl-xl");
+    drag = { k, col, table, x: ev.clientX, w: col.getBoundingClientRect().width || clColW()[k], tw: table.getBoundingClientRect().width };
+    document.body.classList.add("col-resizing");
+  });
+  document.addEventListener("mousemove", (ev) => {
+    if (!drag) return;
+    const w = Math.max(30, Math.round(drag.w + ev.clientX - drag.x));
+    drag.col.style.width = w + "px"; drag.table.style.width = drag.tw + (w - drag.w) + "px"; drag.now = w;
+  });
+  document.addEventListener("mouseup", () => {
+    if (!drag) return;
+    if (drag.now) { const W = clColW(); W[drag.k] = drag.now; store("clColW", JSON.stringify(W)); }
+    drag = null; document.body.classList.remove("col-resizing");
+  });
+  document.addEventListener("dblclick", (ev) => {
+    const h = ev.target.closest("[data-cl-rz]"); if (!h) return;
+    const W = clColW(); W[h.dataset.clRz] = CL_COLS.find(([k]) => k === h.dataset.clRz)[1]; store("clColW", JSON.stringify(W)); render();
+  });
 }
 const agmDate = () => { const a = CL.items.find((e) => e.ms === "정기주주총회" && e.start); return a ? a.start : ""; };
 
@@ -390,6 +423,7 @@ async function clAssign(owner) {
 }
 function wireClosing() {
   CL.sel = TODAY;
+  wireColResize();
   document.addEventListener("click", (ev) => {
     const t = ev.target; let el;
     if (t.closest("#modal")) return;
@@ -400,6 +434,7 @@ function wireClosing() {
     if ((el = t.closest("[data-cl-edit]"))) { ev.preventDefault(); clForm(CL.items.find((x) => x.id === el.dataset.clEdit)); return; }
     if (t.closest("[data-cl-assign]")) { const v = $("#clOwner").value.trim(); clAssign(v || null); return; }
     if (t.closest("[data-cl-unassign]")) { clAssign(""); return; }
+    if (t.closest("[data-cl-wreset]")) { store("clColW", null); render(); return; }
     if (t.closest("[data-cl-unpick]")) { CL.picked.clear(); render(); return; }
     if (t.closest("[data-cl-qclear]")) { CL.q = ""; render(); $("#clSearch").focus(); return; }
     if ((el = t.closest("[data-cl-view]"))) { CL.view = el.dataset.clView; render(); return; }
