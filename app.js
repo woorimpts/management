@@ -6,6 +6,7 @@
  *               { kind: member,  months: ["member"]  } 직원 이름 목록
  *               { kind: profile, months: ["profile"] } 개인 비밀번호 확인값
  *               { kind: chat,    months: ["chat-2026-11"] } 팀 채팅 메시지 (보낸 달 기준)
+ *               { kind: closing, months: ["closing"] } 결산·주총 일정 (closing.js, 결산 전용 화면에서만 표시)
  *      checks : { months, item, iv, ct, at }   (문서 ID = 업무 ID)
  */
 
@@ -135,6 +136,7 @@ const S = {
   allRange: store("allRange") || "month",
   allOpen: store("allOpen") === "1",
   view: store("view") || "calendar",
+  mode: store("mode") === "closing" ? "closing" : "main", // main = 업무 달력, closing = 결산·주총 일정(closing.js)
   sel: TODAY,
 };
 // 업무 검색 상태
@@ -391,6 +393,8 @@ function dayVacs(date) {
 
 // ───────── 렌더링 ─────────
 function render() {
+  document.body.classList.toggle("closing-mode", S.mode === "closing");
+  if (S.mode === "closing") { renderClosing(); return; }
   computeDepts();
   const [y, m] = S.month.split("-").map(Number);
   $("#monthLabel").textContent = `${y}년 ${m}월`;
@@ -1622,6 +1626,7 @@ function showNews() {
 async function boot() {
   wireEvents();
   wireChat();
+  wireClosing();
   render();
   showNews();
   try {
@@ -1638,6 +1643,7 @@ async function boot() {
   setMonth(S.month, S.sel);
   subscribeGlobal();
   subscribeChat();
+  subscribeClosing();
   autoUnlock();
 }
 
