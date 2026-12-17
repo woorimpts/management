@@ -136,7 +136,7 @@ const S = {
   allRange: store("allRange") || "month",
   allOpen: store("allOpen") === "1",
   view: store("view") || "calendar",
-  mode: store("mode") === "closing" ? "closing" : "main", // main = 업무 달력, closing = 결산·주총 일정(closing.js)
+  mode: "main", // main = 업무 달력, closing = 결산·주총 일정(closing.js). 사이트를 열면 항상 업무 달력부터
   sel: TODAY,
 };
 // 업무 검색 상태

@@ -300,7 +300,7 @@ function clUploadForm() {
 
 // ───────── 이벤트 ─────────
 function setMode(mode) {
-  S.mode = mode; store("mode", mode);
+  S.mode = mode;
   render(); window.scrollTo({ top: 0 });
 }
 function wireClosing() {
