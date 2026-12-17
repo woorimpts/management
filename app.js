@@ -1321,40 +1321,118 @@ function downloadTemplate() {
 
 // ───────── 엑셀 다운로드 ─────────
 // 지금 보고 있는 달의 업무·휴가. 업로드 양식과 같은 열 순서라 그대로 다시 올릴 수 있음 (개인 일정은 제외)
-function downloadMonth() {
+// 엑셀 다운로드: 1번 시트 = 화면의 목록과 같은 양식(부서·날짜 칸 합치기, 완료 ok …),
+// 「업로드용」 시트 = 다시 올릴 수 있는 원래 표 형식 (업로드 시 이 시트를 우선 읽음)
+async function downloadMonth() {
   if (!S.loaded) { toast("아직 불러오는 중입니다. 잠시 후 다시 눌러 주세요."); return; }
-  ensureXLSX().then(() => {
-    const doneCols = (id) => {
-      const c = id && S.checks[id];
-      if (!c || !c.done) return ["", "", ""];
-      const t = new Date(c.at);
-      return ["완료", c.by || "", `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`];
+  const btn = $("#downloadBtn"), label = btn.textContent;
+  btn.disabled = true; btn.textContent = "만드는 중…";
+  try {
+    if (!window.ExcelJS) await loadScript(EXCELJS_URL);
+    const [y, m] = S.month.split("-");
+    const title = `${+y}년 ${+m}월 ${$(".brand h1").textContent}`;
+    const wb = new ExcelJS.Workbook();
+    const font = { name: "맑은 고딕", size: 9 };
+    const thin = { style: "thin", color: { argb: "FF9AA0A8" } }, med = { style: "medium", color: { argb: "FF59606B" } };
+    const box = { top: thin, left: thin, bottom: thin, right: thin };
+    const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+    const hex = (cssColor) => { // var(--d0) → FF2F6FDE
+      const v = cssColor.startsWith("var(") ? getComputedStyle(document.documentElement).getPropertyValue(cssColor.slice(4, -1)).trim() : cssColor;
+      return /^#[0-9a-f]{6}$/i.test(v) ? "FF" + v.slice(1).toUpperCase() : "FF5B6B7F";
     };
-    const aoa = [["일자", "종료일", "담당부서", "업무내용", "담당자", "비고", "완료여부", "완료자", "완료시각"]];
-    S.tasks.forEach((t) => {
-      aoa.push([t.start || t.dateText || "", t.end && t.end !== t.start ? t.end : "", t.dept || "", stripNum(t.title), t.owner || "", t.memo || "", ...doneCols(t.id)]);
-      (t.subs || []).forEach((s) => {
-        aoa.push([s.start || s.dateText || "", s.end && s.end !== s.start ? s.end : "", t.dept || "", "- " + s.title, "", s.memo || "", ...doneCols(s.own && s.id)]);
-      });
+    const tint = (argb) => { // 7% 색 + 흰색
+      const n = parseInt(argb.slice(2), 16), mix = (c) => Math.round(c * 0.1 + 255 * 0.9);
+      return "FF" + [n >> 16, (n >> 8) & 255, n & 255].map((c) => mix(c).toString(16).padStart(2, "0")).join("").toUpperCase();
+    };
+    const head = (ws, row, labels, extraFill) => {
+      const r = ws.getRow(row); r.values = labels; r.height = 20;
+      labels.forEach((_, k) => { const c = r.getCell(k + 1);
+        c.font = { ...font, bold: true }; c.alignment = { horizontal: "center", vertical: "middle" };
+        c.fill = fill(extraFill && extraFill(k) || "FFDDE4EE"); c.border = { top: med, bottom: med, left: thin, right: thin }; });
+    };
+    const fmtAt = (at) => { if (!at) return ""; const t = new Date(at); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`; };
+
+    // ── 1) 화면과 같은 양식 ──
+    const order = (d) => { const k = DEPTS.indexOf(d); return k < 0 ? 999 : k; };
+    const rows = S.tasks.filter((t) => deptOk(t.dept) && !(S.hideDone && isDone(t.id)))
+      .sort((a, b) => order(a.dept || "") - order(b.dept || "") || (a.start || "9").localeCompare(b.start || "9") || stripNum(a.title).localeCompare(stripNum(b.title)));
+    const ws = wb.addWorksheet("업무계획", { views: [{ state: "frozen", ySplit: 3 }] });
+    [14, 13, 58, 10, 36, 10].forEach((w, k) => (ws.getColumn(k + 1).width = w));
+    ws.getCell("A1").value = title; ws.getCell("A1").font = { ...font, size: 14, bold: true }; ws.getRow(1).height = 24;
+    const chk = checkables().filter((i) => deptOk(i.dept));
+    ws.getCell("F1").value = `업무 ${rows.length}건 · 완료 ${chk.filter((i) => isDone(i.id)).length}/${chk.length}`;
+    ws.getCell("F1").font = { ...font, color: { argb: "FF6A7280" } }; ws.getCell("F1").alignment = { horizontal: "right" };
+    head(ws, 3, ["담당부서", "일  자", "업 무 내 용", "담당자", "비  고", "완료여부"]);
+    const deptKey = (t) => t.dept || "", dk = (t) => deptKey(t) + "|" + listDate(t), spans = [];
+    let r = 4;
+    rows.forEach((t, k) => {
+      const row = ws.getRow(r), done = isDone(t.id), end = t.end || t.start, late = !done && t.start && end < TODAY;
+      const cArgb = hex(color(t.dept));
+      if (k === 0 || deptKey(rows[k - 1]) !== deptKey(t)) {
+        let n = k; while (n < rows.length && deptKey(rows[n]) === deptKey(t)) n++;
+        spans.push([1, r, r + n - k - 1]);
+        const ck = checkables().filter((i) => (i.dept || "") === deptKey(t));
+        row.getCell(1).value = { richText: [{ text: (t.dept || "부서 미지정") + "\n", font: { ...font, bold: true, color: { argb: cArgb } } },
+          { text: `${ck.filter((i) => isDone(i.id)).length}/${ck.length} 완료`, font: { ...font, color: { argb: "FF6A7280" } } }] };
+      }
+      if (k === 0 || dk(rows[k - 1]) !== dk(t)) {
+        let n = k; while (n < rows.length && dk(rows[n]) === dk(t)) n++;
+        spans.push([2, r, r + n - k - 1]);
+        row.getCell(2).value = listDate(t);
+      }
+      const subs = (t.subs || []).map((x) => `\n · ${x.title}${x.own ? ` (${period(x.start, x.end)})${isDone(x.id) ? " ✓" : ""}` : x.dateText ? ` (${x.dateText})` : ""}`).join("");
+      const tFont = { ...font, bold: true, ...(done ? { strike: true, color: { argb: "FF9AA0A8" } } : {}) };
+      row.getCell(3).value = subs ? { richText: [{ text: stripNum(t.title), font: tFont }, { text: subs, font: { ...font, color: { argb: "FF4A4F57" } } }] } : stripNum(t.title);
+      row.getCell(4).value = t.owner || "";
+      row.getCell(5).value = t.memo || "";
+      const by = done && S.checks[t.id] && S.checks[t.id].by;
+      row.getCell(6).value = done ? (by ? { richText: [{ text: "ok\n", font: { ...font, bold: true, color: { argb: "FF1F6FD1" } } }, { text: by, font: { ...font, size: 8, color: { argb: "FF6A7280" } } }] } : "ok") : "";
+      for (let c = 1; c <= 6; c++) {
+        const cell = row.getCell(c);
+        cell.border = c === 1 ? { ...box, left: { style: "thick", color: { argb: cArgb } } } : box;
+        if (c !== 1 && c !== 3 && c !== 6) cell.font = { ...font, ...(c === 2 ? { bold: true, ...(late ? { color: { argb: "FFD1453B" } } : {}) } : {}), ...(done && c === 5 ? { color: { argb: "FF9AA0A8" } } : {}) };
+        if (c === 3 && !subs) cell.font = tFont;
+        if (c === 6 && done && !by) cell.font = { ...font, bold: true, color: { argb: "FF1F6FD1" } };
+        cell.alignment = { vertical: "middle", wrapText: true, horizontal: c === 3 || c === 5 ? "left" : "center" };
+        if (c === 1) cell.fill = fill(tint(cArgb));
+        if (c === 2 && t.start && t.start <= TODAY && TODAY <= end) cell.fill = fill("FFFFF6D6");
+      }
+      r++;
     });
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = [{ wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 48 }, { wch: 10 }, { wch: 16 }, { wch: 8 }, { wch: 10 }, { wch: 16 }];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "업무계획");
-    if (S.vacs.length) {
-      const vs = XLSX.utils.aoa_to_sheet([["이름", "부서", "시작일", "종료일", "종류", "메모"],
-        ...S.vacs.map((v) => [v.name || "", v.dept || "", v.start || "", v.end && v.end !== v.start ? v.end : "", v.type || "", v.memo || ""])]);
-      vs["!cols"] = [{ wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 24 }];
-      XLSX.utils.book_append_sheet(wb, vs, "휴가");
-    }
-    if (S.notes.length) {
-      const ns = XLSX.utils.aoa_to_sheet([["부서", "공지 내용", "게시 시작일", "게시 종료일", "등록자"],
-        ...S.notes.map((n) => [n.dept || "", n.text || "", n.start || "", n.end && n.end !== n.start ? n.end : "", n.by || (n.src === "excel" ? "엑셀" : "")])]);
-      ns["!cols"] = [{ wch: 12 }, { wch: 60 }, { wch: 12 }, { wch: 12 }, { wch: 10 }];
-      XLSX.utils.book_append_sheet(wb, ns, "공지");
-    }
-    XLSX.writeFile(wb, `업무계획_${S.month}.xlsx`);
-  }).catch(() => toast("엑셀 파일을 만들지 못했습니다. 인터넷 연결을 확인해 주세요."));
+    spans.forEach(([c, a, b]) => { if (b > a) ws.mergeCells(a, c, b, c); });
+    ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9, printTitlesRow: "3:3" };
+
+    // ── 2) 휴가 · 공지 ──
+    const simple = (name, labels, widths, data) => {
+      const w = wb.addWorksheet(name, { views: [{ state: "frozen", ySplit: 1 }] });
+      widths.forEach((x, k) => (w.getColumn(k + 1).width = x));
+      head(w, 1, labels);
+      data.forEach((vals, k) => { const row = w.getRow(k + 2); row.values = vals;
+        vals.forEach((_, c) => { const cell = row.getCell(c + 1); cell.font = font; cell.border = box; cell.alignment = { vertical: "middle", wrapText: true }; }); });
+    };
+    if (S.vacs.length) simple("휴가", ["이름", "부서", "시작일", "종료일", "종류", "메모"], [10, 14, 12, 12, 10, 30],
+      S.vacs.map((v) => [v.name || "", v.dept || "", v.start || "", v.end && v.end !== v.start ? v.end : "", v.type || "", v.memo || ""]));
+    if (S.notes.length) simple("공지", ["부서", "공지 내용", "게시 시작일", "게시 종료일", "등록자"], [14, 60, 12, 12, 10],
+      S.notes.map((n) => [n.dept || "", n.text || "", n.start || "", n.end && n.end !== n.start ? n.end : "", n.by || (n.src === "excel" ? "엑셀" : "")]));
+
+    // ── 3) 업로드용 (원래 표 형식, 전체 업무) ──
+    const doneCols = (id) => { const c = id && S.checks[id]; return c && c.done ? ["완료", c.by || "", fmtAt(c.at)] : ["", "", ""]; };
+    const up = [];
+    S.tasks.forEach((t) => {
+      up.push([t.start || t.dateText || "", t.end && t.end !== t.start ? t.end : "", t.dept || "", stripNum(t.title), t.owner || "", t.memo || "", ...doneCols(t.id)]);
+      (t.subs || []).forEach((x) => up.push([x.start || x.dateText || "", x.end && x.end !== x.start ? x.end : "", t.dept || "", "- " + x.title, "", x.memo || "", ...doneCols(x.own && x.id)]));
+    });
+    simple("업로드용", ["일자", "종료일", "담당부서", "업무내용", "담당자", "비고", "완료여부", "완료자", "완료시각"], [12, 12, 14, 48, 10, 20, 8, 10, 16], up);
+
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    a.download = `업무계획_${S.month}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(`업무 ${rows.length}건을 엑셀로 내려받았습니다.`);
+  } catch (e) { console.error(e); toast("엑셀 파일을 만들지 못했습니다. 인터넷 연결을 확인해 주세요."); }
+  btn.disabled = false; btn.textContent = label;
 }
 
 function uploadForm() {
@@ -1378,7 +1456,8 @@ function uploadForm() {
       try {
         await ensureXLSX();
         const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
-        const ws = wb.Sheets[wb.SheetNames[0]];
+        // 이 사이트에서 내려받은 파일이면 「업로드용」 시트를 읽음 (1번 시트는 보기용 양식)
+        const ws = wb.Sheets[wb.SheetNames.find((n) => n === "업로드용") || wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
         const res = parseSheet(rows, file.name);
         if (!res.tasks.length) throw new Error("읽을 수 있는 업무가 없습니다.");
