@@ -9,7 +9,7 @@
 const CL_CATS = ["결산", "감사", "세무", "이사회", "공시", "주총", "배당"];
 const CL_KEY = new Set(["공시", "이사회", "주총"]); // 달력에서 진하게
 // app.js 보다 먼저 읽히므로 app.js 값(store, TODAY)은 wireClosing()에서 채움
-const CL = { items: [], loaded: false, view: "cal", month: "", sel: "", cats: new Set(), undone: false };
+const CL = { items: [], loaded: false, view: "cal", month: "", sel: "", cats: new Set(), undone: false, lateOnly: false };
 
 // ───────── 저장 ─────────
 function subscribeClosing() {
@@ -34,7 +34,7 @@ async function clSave(data, id) {
 const clDays = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
 const clPer = (e) => (!e.start ? e.dateNote || "미정" : period(e.start, e.end));
 const clLate = (e) => !e.done && e.start && (e.end || e.start) < TODAY;
-const clVis = (e) => (!CL.cats.size || CL.cats.has(e.cat)) && !(CL.undone && e.done);
+const clVis = (e) => (!CL.cats.size || CL.cats.has(e.cat)) && !(CL.undone && e.done) && !(CL.lateOnly && !clLate(e));
 const clOnDay = (d) => CL.items.filter((e) => e.start && e.start <= d && d <= (e.end || e.start) && clVis(e));
 const clMonths = () => [...new Set(CL.items.filter((e) => e.start).map((e) => e.start.slice(0, 7)))].sort();
 const clColor = (c) => `var(--cl-${CL_CATS.includes(c) ? CL_CATS.indexOf(c) : 0})`;
@@ -73,7 +73,7 @@ function renderClosing() {
       <div class="cl-pills">
         ${agm ? `<span class="pill agm" title="${esc(agm.title)}">주총 ${agm.start >= TODAY ? "D-" + clDays(TODAY, agm.start) : "완료"} <small>${mdw(agm.start)}</small></span>` : ""}
         <span class="pill">완료 <b>${done}</b>/${all.length}<i class="pbar"><i style="width:${all.length ? (done / all.length) * 100 : 0}%"></i></i></span>
-        ${late ? `<button class="pill warn" data-cl-late>기한 지남 <b>${late}</b></button>` : ""}
+        ${late || CL.lateOnly ? `<button class="pill warn ${CL.lateOnly ? "on" : ""}" data-cl-late title="누르면 기한 지난 미완료 일정만 보기 / 다시 누르면 전체">기한 지남 <b>${late}</b>${CL.lateOnly ? " ✕" : ""}</button>` : ""}
         <span class="pill">7일 내 <b>${week}</b></span>
       </div>
       <div class="seg cl-seg"><button data-cl-view="cal" class="${CL.view === "cal" ? "on" : ""}">달력</button><button data-cl-view="list" class="${CL.view === "list" ? "on" : ""}">목록</button></div>
@@ -321,7 +321,7 @@ function wireClosing() {
       render(); return;
     }
     if ((el = t.closest("[data-cl-go]"))) { const d = el.dataset.clGo; CL.view = "cal"; CL.month = d.slice(0, 7); CL.sel = d; render(); return; }
-    if (t.closest("[data-cl-late]")) { CL.undone = true; CL.view = "list"; render(); return; }
+    if (t.closest("[data-cl-late]")) { CL.lateOnly = !CL.lateOnly; if (CL.lateOnly) CL.view = "list"; render(); return; }
     if ((el = t.closest("[data-cl-cat]"))) { const c = el.dataset.clCat; if (!c) CL.cats.clear(); else if (CL.cats.has(c)) CL.cats.delete(c); else CL.cats.add(c); render(); return; }
     if ((el = t.closest("[data-cl-day]")) && !t.matches("input")) {
       CL.sel = el.dataset.clDay; render();

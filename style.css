@@ -550,6 +550,7 @@ body.closing-mode .wrap > :not(.closing-view), body.closing-mode .month-nav, bod
 .pill.agm small { font-weight: 400; opacity: .85; }
 .pill.warn { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); cursor: pointer; }
 .pill.warn b { color: var(--danger); }
+.pill.warn.on { background: var(--danger); color: #fff; } .pill.warn.on b { color: #fff; }
 .pbar { display: inline-block; width: 46px; height: 5px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .pbar i { display: block; height: 100%; background: var(--ok); }
 .cl-ms { display: flex; align-items: center; gap: 2px; overflow-x: auto; white-space: nowrap; padding: 2px 0 8px; margin-bottom: 4px; scrollbar-width: thin; }
