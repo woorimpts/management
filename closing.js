@@ -76,6 +76,7 @@ function renderClosing() {
       <button class="btn closing-btn on" data-cl-toggle title="다시 누르면 업무 달력으로 돌아갑니다">📊 결산·주총 일정 <span class="x">✕</span></button>
       <button class="btn primary" data-cl-add>+ 결산 일정 추가</button>
       <button class="btn" data-cl-upload>📤 결산 엑셀 업로드</button>
+      <button class="btn" data-cl-download title="지금 목록에 보이는 일정을 엑셀 양식 그대로 내려받기">📥 결산 엑셀 다운로드</button>
       <div class="search-box cl-search ${CL.q ? "has" : ""}"><span class="s-ic" aria-hidden="true">🔍</span><input id="clSearch" type="search" value="${esc(CL.q)}" placeholder="결산 일정 검색 (내용·담당자·기관·비고)" autocomplete="off" aria-label="결산 일정 검색"><button class="s-x" type="button" data-cl-qclear aria-label="검색 지우기">✕</button></div>
         <label class="switch"><input type="checkbox" data-cl-undone ${CL.undone ? "checked" : ""}><span>미완료만 보기</span></label>
       <div class="cl-pills">
@@ -383,6 +384,79 @@ function clUploadForm() {
   });
 }
 
+// ───────── 엑셀 다운로드 (화면의 목록과 같은 구성·양식) ─────────
+const EXCELJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";
+async function clDownload(btn) {
+  const rows = clSheetOrder(CL.items.filter(clVis));
+  if (!rows.length) { toast("내려받을 일정이 없습니다."); return; }
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "만드는 중…";
+  try {
+    if (!window.ExcelJS) await loadScript(EXCELJS_URL);
+    const sheet = (CL.items.find((e) => e.sheet) || {}).sheet || "결산 및 정기주주총회 일정";
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet(sheet.slice(0, 31).replace(/[\\/?*[\]:]/g, " "), { views: [{ state: "frozen", ySplit: 3 }] });
+    const font = { name: "맑은 고딕", size: 9 };
+    const thin = { style: "thin", color: { argb: "FF9AA0A8" } }, med = { style: "medium", color: { argb: "FF59606B" } };
+    const box = { top: thin, left: thin, bottom: thin, right: thin };
+    // 열: 연 · 월 · 일 · 내용 · 관련기관 · 비고 · 기타 유의사항 · 완료여부 · 담당자  (원본 엑셀 열 너비)
+    [6, 4.8, 9, 39.8, 20, 20.4, 59, 7.5, 10].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+    ws.getCell("A1").value = sheet;
+    ws.getCell("A1").font = { ...font, size: 14, bold: true };
+    ws.getRow(1).height = 24;
+    const head = ["일       자", "", "", "내             용", "관련기관", "비  고", "기타 유의사항", "완료여부", "담당자"];
+    const hr = ws.getRow(3); hr.values = head; hr.height = 20;
+    ws.mergeCells("A3:C3");
+    head.forEach((_, i) => {
+      const c = hr.getCell(i + 1);
+      c.font = { ...font, bold: true }; c.alignment = { horizontal: "center", vertical: "middle" };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: i === 8 ? "FFF3E6CC" : "FFDDE4EE" } };
+      c.border = { top: med, bottom: med, left: thin, right: thin };
+    });
+    const agm = agmDate();
+    let r = 4;
+    const ymOf = clYM, dk = (e) => clYM(e) + "|" + clDateText(e);
+    const spans = []; // [열, 시작행, 끝행]
+    rows.forEach((e, k) => {
+      const row = ws.getRow(r);
+      const ym = ymOf(e);
+      const firstYM = k === 0 || ymOf(rows[k - 1]) !== ym, firstD = k === 0 || dk(rows[k - 1]) !== dk(e);
+      if (firstYM) { let m = k; while (m < rows.length && ymOf(rows[m]) === ym) m++; spans.push([1, r, r + m - k - 1], [2, r, r + m - k - 1]);
+        row.getCell(1).value = ym ? ym.slice(0, 4) + "년" : ""; row.getCell(2).value = ym ? +ym.slice(5) + "월" : "미정"; }
+      if (firstD) { let m = k; while (m < rows.length && dk(rows[m]) === dk(e)) m++; spans.push([3, r, r + m - k - 1]); row.getCell(3).value = clDateText(e); }
+      row.getCell(4).value = e.title || "";
+      row.getCell(5).value = e.org || "";
+      row.getCell(6).value = e.memo || "";
+      const lines = String(e.detail || "").split("\n");
+      row.getCell(7).value = lines.some((l) => /^\*\s*기한/.test(l.trim()))
+        ? { richText: lines.map((l, i) => ({ text: l + (i < lines.length - 1 ? "\n" : ""), font: /^\*\s*기한/.test(l.trim()) ? { ...font, bold: true, color: { argb: "FFFF0000" } } : { ...font, bold: true } })) }
+        : e.detail || "";
+      row.getCell(8).value = e.done ? "ok" : "";
+      row.getCell(9).value = e.owner || "";
+      for (let c = 1; c <= 9; c++) {
+        const cell = row.getCell(c);
+        cell.border = box;
+        cell.font = { ...font, bold: c >= 3 && c <= 7, ...(c === 8 ? { color: { argb: "FF0000CC" } } : {}) };
+        cell.alignment = { vertical: "middle", wrapText: true, horizontal: [1, 2, 3, 5, 6, 8, 9].includes(c) ? "center" : "left" };
+        if (c === 9) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFBF6EC" } };
+        else if (agm && e.start === agm) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFDEEF4" } };
+      }
+      r++;
+    });
+    spans.forEach(([c, a, b]) => { if (b > a) ws.mergeCells(a, c, b, c); });
+    ws.getCell(r + 1, 1).value = "* 일정 미정의 경우 확정시 수정 반영합니다.";
+    ws.getCell(r + 1, 1).font = font;
+    ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9, printTitlesRow: "3:3" };
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    a.download = `${sheet}_${TODAY}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(`${rows.length}건을 엑셀로 내려받았습니다.`);
+  } catch (err) { console.error(err); toast("엑셀 파일을 만들지 못했습니다. 인터넷 연결을 확인해 주세요."); }
+  btn.disabled = false; btn.textContent = label;
+}
+
 // ───────── 이벤트 ─────────
 function setMode(mode) {
   S.mode = mode;
@@ -421,6 +495,7 @@ function wireClosing() {
     if (S.mode !== "closing") return;
     if ((el = t.closest("[data-cl-add]"))) { clForm(null, el.dataset.clAdd || ""); return; }
     if (t.closest("[data-cl-upload]")) { clUploadForm(); return; }
+    if ((el = t.closest("[data-cl-download]"))) { clDownload(el); return; }
     if ((el = t.closest("[data-cl-edit]"))) { ev.preventDefault(); clForm(CL.items.find((x) => x.id === el.dataset.clEdit)); return; }
     if (t.closest("[data-cl-assign]")) { const v = $("#clOwner").value.trim(); clAssign(v || null); return; }
     if (t.closest("[data-cl-unassign]")) { clAssign(""); return; }
