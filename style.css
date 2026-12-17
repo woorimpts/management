@@ -619,3 +619,46 @@ body.closing-mode .wrap > :not(.closing-view), body.closing-mode .month-nav, bod
   .ev { font-size: 10.5px; padding: 1px 3px; }
   .cl-bar .btn { flex: 1 1 40%; font-size: 13px; padding: 0 8px; }
 }
+
+/* 결산: 검색 · 담당자 일괄 지정 · 엑셀 형식 목록 */
+.cl-tools-r { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cl-search { margin-left: 0; flex: 0 1 300px; min-width: 220px; }
+.cl-qinfo { font-size: 13px; color: var(--muted); margin: -4px 2px 10px; }
+.cl-qinfo b { color: var(--accent); }
+.cl-bulk { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; }
+.cl-bulk.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.cl-bulk input { height: 32px; border: 1px solid var(--line); border-radius: 7px; padding: 0 9px; width: 150px; background: var(--surface); color: var(--text); }
+.cl-bulk .btn { height: 32px; font-size: 13px; padding: 0 12px; }
+.cl-sheet { --xl-line: #bfc4cc; --xl-head: #dde4ee; --xl-ex: #fbf6ec; background: var(--surface); border: 1px solid var(--xl-line); box-shadow: var(--shadow); }
+.cl-sheet h3 { margin: 0; padding: 14px 14px 10px; font-size: 18px; }
+.cl-sheet-scroll { overflow-x: auto; }
+.cl-xl { border-collapse: collapse; width: 100%; min-width: 1180px; font-size: 12.5px; }
+.cl-xl th, .cl-xl td { border: 1px solid var(--xl-line); padding: 5px 7px; vertical-align: middle; }
+.cl-xl thead th { background: var(--xl-head); color: #1c2129; font-weight: 700; text-align: center; border-top: 2px solid #59606b; border-bottom: 2px solid #59606b; white-space: nowrap; position: sticky; top: 0; z-index: 1; }
+.cl-xl th.ex { background: #f3e6cc; }
+.cl-xl td.ex { background: var(--xl-ex); }
+.cl-xl td.y, .cl-xl td.m { text-align: center; font-weight: 500; white-space: nowrap; background: color-mix(in srgb, var(--surface-2) 50%, var(--surface)); }
+.cl-xl td.d { text-align: center; font-weight: 700; white-space: pre-line; line-height: 1.3; min-width: 74px; }
+.cl-xl td.t { font-weight: 700; min-width: 230px; }
+.cl-xl td.org, .cl-xl td.memo { text-align: center; font-weight: 500; }
+.cl-xl td.g { font-weight: 500; white-space: pre-line; font-size: 12px; min-width: 300px; }
+.cl-xl td.g .dl { color: #e02020; }
+.cl-xl td.ok { text-align: center; white-space: nowrap; }
+.cl-xl td.ok input { width: 15px; height: 15px; accent-color: #1f6fd1; vertical-align: -3px; }
+.cl-xl td.ok .okt { color: #1f6fd1; font-weight: 700; margin-left: 3px; }
+.cl-xl td.ok small { display: block; font-size: 10.5px; color: var(--muted); }
+.cl-xl .pk { text-align: center; width: 34px; }
+.cl-xl .pk input { width: 15px; height: 15px; }
+.cl-xl td.ow { text-align: center; white-space: nowrap; font-weight: 500; }
+.cl-xl td.ow .none { color: var(--muted); opacity: .5; }
+.cl-xl td.ed { width: 34px; text-align: center; padding: 2px; }
+.cl-xl tbody tr { cursor: default; }
+.cl-xl tbody tr:hover td:not(.y):not(.m):not(.d) { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+.cl-xl tr.done td.t, .cl-xl tr.done td.g, .cl-xl tr.done td.org, .cl-xl tr.done td.memo { color: var(--muted); }
+.cl-xl tr.done td.t { text-decoration: line-through; }
+.cl-xl tr.late td.t::after { content: " 기한 지남"; font-size: 10.5px; color: var(--danger); font-weight: 700; }
+.cl-xl tr.agm td:not(.ex) { background: color-mix(in srgb, #c2417a 9%, var(--surface)); }
+.cl-xl tr.agm td.t { color: #a3215a; }
+.cl-xl tr.today td.d { background: var(--today); }
+.cl-xl tr.picked td:not(.y):not(.m):not(.d) { background: color-mix(in srgb, var(--accent) 13%, var(--surface)) !important; }
+.cl-foot { padding: 10px 14px; font-size: 12px; color: var(--muted); }

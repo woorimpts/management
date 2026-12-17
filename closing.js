@@ -4,14 +4,14 @@
  *  - Firestore items : { kind: "note", months: ["closing"], iv, ct, at }  (내용은 사이트 비밀번호로 암호화)
  *    · 보안 규칙이 허용하는 kind 를 빌려 쓰고, months 가 "closing" 이라 업무 달력(달별 조회)에는 절대 섞이지 않음
  *    · 암호화된 내용 안의 cl: 1 로 결산 일정임을 구분
- *    내용 = { cl: 1, title, start, end, dateNote, cat, org, memo, detail, ms, ord, sheet, src, by, done, doneBy, doneAt }
+ *    내용 = { cl: 1, owner(담당자), title, start, end, dateNote, cat, org, memo, detail, ms, ord, sheet, src, by, done, doneBy, doneAt }
  *  - app.js 의 전역(db, S, seal, readDocs, esc, $, $$, openModal …)을 그대로 사용 (index.html 에서 app.js 보다 먼저 로드)
  */
 
 const CL_CATS = ["결산", "감사", "세무", "이사회", "공시", "주총", "배당"];
 const CL_KEY = new Set(["공시", "이사회", "주총"]); // 달력에서 진하게
 // app.js 보다 먼저 읽히므로 app.js 값(store, TODAY)은 wireClosing()에서 채움
-const CL = { items: [], loaded: false, view: "cal", month: "", sel: "", cats: new Set(), undone: false, lateOnly: false };
+const CL = { items: [], loaded: false, view: "cal", month: "", sel: "", cats: new Set(), undone: false, lateOnly: false, picked: new Set(), lastPick: "", q: "" }; // picked = 목록에서 선택한 일정 id, q = 검색어
 
 // ───────── 저장 ─────────
 function subscribeClosing() {
@@ -36,7 +36,14 @@ async function clSave(data, id) {
 const clDays = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
 const clPer = (e) => (!e.start ? e.dateNote || "미정" : period(e.start, e.end));
 const clLate = (e) => !e.done && e.start && (e.end || e.start) < TODAY;
-const clVis = (e) => (!CL.cats.size || CL.cats.has(e.cat)) && !(CL.undone && e.done) && !(CL.lateOnly && !clLate(e));
+const clHit = (e) => !CL.q || [e.title, e.owner, e.org, e.memo, e.detail, e.cat, e.dateNote].some((v) => v && String(v).toLowerCase().includes(CL.q.toLowerCase()));
+const clVis = (e) => (!CL.cats.size || CL.cats.has(e.cat)) && !(CL.undone && e.done) && !(CL.lateOnly && !clLate(e)) && clHit(e);
+function clHl(v) { // 검색어 노란 표시
+  v = String(v ?? ""); const q = CL.q.toLowerCase(); if (!q) return esc(v);
+  const lo = v.toLowerCase(); let out = "", i = 0, j;
+  while ((j = lo.indexOf(q, i)) >= 0) { out += esc(v.slice(i, j)) + `<mark>${esc(v.slice(j, j + q.length))}</mark>`; i = j + q.length; }
+  return out + esc(v.slice(i));
+}
 const clOnDay = (d) => CL.items.filter((e) => e.start && e.start <= d && d <= (e.end || e.start) && clVis(e));
 const clMonths = () => [...new Set(CL.items.filter((e) => e.start).map((e) => e.start.slice(0, 7)))].sort();
 const clColor = (c) => `var(--cl-${CL_CATS.includes(c) ? CL_CATS.indexOf(c) : 0})`;
@@ -84,15 +91,21 @@ function renderClosing() {
     <div class="cl-tools">
       <div class="chips">${`<button class="chip ${CL.cats.size ? "" : "on"}" data-cl-cat="">전체 <small>${all.length}</small></button>` +
         CL_CATS.map((c) => `<button class="chip ${CL.cats.has(c) ? "on" : ""}" data-cl-cat="${c}" style="--c:${clColor(c)}"><i></i>${c} <small>${all.filter((e) => e.cat === c).length}</small></button>`).join("")}</div>
-      <label class="switch"><input type="checkbox" data-cl-undone ${CL.undone ? "checked" : ""}><span>미완료만 보기</span></label>
-    </div>`;
+      <div class="cl-tools-r">
+        <div class="search-box cl-search ${CL.q ? "has" : ""}"><span class="s-ic" aria-hidden="true">🔍</span><input id="clSearch" type="search" value="${esc(CL.q)}" placeholder="결산 일정 검색 (내용·담당자·기관·비고)" autocomplete="off" aria-label="결산 일정 검색"><button class="s-x" type="button" data-cl-qclear aria-label="검색 지우기">✕</button></div>
+        <label class="switch"><input type="checkbox" data-cl-undone ${CL.undone ? "checked" : ""}><span>미완료만 보기</span></label>
+      </div>
+    </div>
+    ${CL.q ? `<div class="cl-qinfo">🔍 ‘${esc(CL.q)}’ 검색 결과 <b>${all.filter(clVis).length}건</b> <small>(전체 기간)</small></div>` : ""}`;
 
   if (!CL.loaded) { root.innerHTML = head + '<div class="empty big">불러오는 중…</div>'; return; }
   if (!all.length) {
     root.innerHTML = head + `<section class="group"><div class="empty big">아직 등록된 결산 일정이 없습니다.<br><b>📤 결산 엑셀 업로드</b>로 「결산 및 주총일정」 엑셀을 올리거나 <b>+ 결산 일정 추가</b>로 시작하세요.</div></section>`;
     return;
   }
+  const ae = document.activeElement, keep = ae && ae.id === "clSearch" ? [ae.selectionStart, ae.selectionEnd] : null;
   root.innerHTML = head + (CL.view === "list" ? clList() : clCalendar());
+  if (keep) { const si = $("#clSearch"); si.focus(); si.setSelectionRange(keep[0], keep[1]); }
 }
 
 function clCalendar() {
@@ -129,10 +142,10 @@ function clCard(e) {
   return `<div class="task cl-card ${e.done ? "done" : ""} ${clLate(e) ? "urgent" : ""}" style="--c:${clColor(e.cat)}">
     <button class="edit-btn" data-cl-edit="${esc(e.id)}" title="수정/삭제" aria-label="수정">✎</button>
     <label class="task-row"><input type="checkbox" data-cl-check="${esc(e.id)}" ${e.done ? "checked" : ""}>
-      <div><div class="task-title">${esc(e.title)}</div>
-      <div class="meta"><span class="dept">${esc(e.cat)}</span><span>📅 ${clPer(e)}</span>${e.org ? `<span>🏢 ${esc(e.org)}</span>` : ""}${clBadge(e)}</div>
-      ${e.memo ? `<div class="meta"><span class="memo">비고: ${esc(e.memo)}</span></div>` : ""}</div></label>
-    ${e.detail ? `<div class="cl-detail">${esc(e.detail)}</div>` : ""}</div>`;
+      <div><div class="task-title">${clHl(e.title)}</div>
+      <div class="meta"><span class="dept">${esc(e.cat)}</span><span>📅 ${clPer(e)}</span>${e.owner ? `<span>👤 ${clHl(e.owner)}</span>` : ""}${e.org ? `<span>🏢 ${clHl(e.org)}</span>` : ""}${clBadge(e)}</div>
+      ${e.memo ? `<div class="meta"><span class="memo">비고: ${clHl(e.memo)}</span></div>` : ""}</div></label>
+    ${e.detail ? `<div class="cl-detail">${clHl(e.detail)}</div>` : ""}</div>`;
 }
 function clSide() {
   const d = CL.sel, ev = clOnDay(d);
@@ -145,21 +158,63 @@ function clSide() {
       ${next.length ? `<div class="sec-title">다음 일정</div>${next.map(clCard).join("")}` : ""}</div>`;
 }
 
-function clList() {
-  const rows = CL.items.filter(clVis);
-  let h = "", last = null;
-  rows.forEach((e) => {
-    const mk = e.start ? e.start.slice(0, 7) : e.month || "";
-    if (mk !== last) { last = mk; h += `<tr class="mh"><td colspan="8">${mk ? `${mk.slice(0, 4)}년 ${+mk.slice(5)}월` : "일정 미정"}</td></tr>`; }
-    h += `<tr class="${e.done ? "done" : ""} ${clLate(e) ? "late" : ""}">
-      <td><input type="checkbox" data-cl-check="${esc(e.id)}" ${e.done ? "checked" : ""} aria-label="완료"></td>
-      <td class="d">${clPer(e)}</td><td><span class="tag" style="--c:${clColor(e.cat)}">${esc(e.cat)}</span></td>
-      <td class="tt">${esc(e.title)}${e.done && e.doneBy ? `<small class="by"> ✓ ${esc(e.doneBy)}</small>` : ""}</td><td>${esc(e.org)}</td><td>${esc(e.memo)}</td>
-      <td class="g">${esc(e.detail)}</td><td><button class="edit-btn" data-cl-edit="${esc(e.id)}" aria-label="수정">✎</button></td></tr>`;
-  });
-  return `<div class="cl-table-wrap"><table class="cl-table"><thead><tr><th>완료</th><th>일자</th><th>구분</th><th>내용</th><th>관련기관</th><th>비고</th><th>기타 유의사항</th><th></th></tr></thead>
-    <tbody>${h || '<tr><td colspan="8" class="empty">해당하는 일정이 없습니다.</td></tr>'}</tbody></table></div>`;
+const clNames = () => [...new Set([...people().map((p) => p.name), ...CL.items.map((e) => e.owner)].filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
+const clNameList = (id) => `<datalist id="${id}">${clNames().map((x) => `<option value="${esc(x)}">`).join("")}</datalist>`;
+// 목록 = 올린 엑셀과 같은 모양 (연·월·같은 날짜 칸 합치기, 엑셀 열 순서). 사이트용 칸: 선택 · 담당자 · 수정
+const clYM = (e) => e.month || (e.start ? e.start.slice(0, 7) : "");
+const clDD = (s) => `${+s.slice(8)}일(${WEEK[dow(s)]})`;
+function clDateText(e) {
+  if (!e.start) return e.dateNote || "미정";
+  if (!e.end || e.end === e.start) return clDD(e.start);
+  return `${clDD(e.start)}\n~\n${e.end.slice(0, 7) === e.start.slice(0, 7) ? clDD(e.end) : mdw(e.end)}`;
 }
+// 엑셀 행 순서 유지 + 직접 추가한 일정은 같은 달의 날짜 위치에 끼워 넣기
+function clSheetOrder(list) {
+  const base = list.filter((e) => e.src === "excel").sort((a, b) => (a.ord ?? 0) - (b.ord ?? 0));
+  const extra = list.filter((e) => e.src !== "excel").sort((a, b) => clYM(a).localeCompare(clYM(b)) || (a.start || "9").localeCompare(b.start || "9"));
+  for (const e of extra) {
+    const ym = clYM(e);
+    let at = -1;
+    base.forEach((x, k) => { const xm = clYM(x); if (xm < ym || (xm === ym && (!e.start || (x.start && x.start <= e.start)))) at = k; });
+    base.splice(at + 1, 0, e);
+  }
+  return base;
+}
+const clDetailHtml = (v) => String(v || "").split("\n").map((l) => (/^\*\s*기한/.test(l.trim()) ? `<span class="dl">${clHl(l)}</span>` : clHl(l))).join("\n");
+function clList() {
+  const rows = clSheetOrder(CL.items.filter(clVis));
+  const ids = new Set(CL.items.map((e) => e.id));
+  [...CL.picked].forEach((id) => { if (!ids.has(id)) CL.picked.delete(id); }); // 지워진 일정은 선택에서 뺌
+  const n = CL.picked.size, allOn = rows.length > 0 && rows.every((e) => CL.picked.has(e.id));
+  const bar = `<div class="cl-bulk ${n ? "on" : ""}">${n ? `<b>${n}건 선택</b>
+      <input id="clOwner" list="clOwnerList" placeholder="담당자 이름" maxlength="30" autocomplete="off">${clNameList("clOwnerList")}
+      <button class="btn primary" data-cl-assign>담당자 지정</button>
+      <button class="btn" data-cl-unassign>담당자 지우기</button>
+      <button class="btn" data-cl-unpick>선택 해제</button>`
+    : `<span class="muted">맨 왼쪽 <b>선택</b> 칸에서 여러 일정을 고르면 담당자를 한 번에 지정할 수 있습니다. (Shift+클릭: 범위 선택) · 수정은 ✎ 또는 줄을 더블클릭</span>`}</div>`;
+  const sheet = (CL.items.find((e) => e.sheet) || {}).sheet || "결산 및 정기주주총회 일정";
+  const ymOf = clYM, dk = (e) => clYM(e) + "|" + clDateText(e);
+  const span = (k, key) => { let m = k; while (m < rows.length && key(rows[m]) === key(rows[k])) m++; return m - k; };
+  let h = "";
+  rows.forEach((e, k) => {
+    const firstYM = k === 0 || ymOf(rows[k - 1]) !== ymOf(e), firstD = k === 0 || dk(rows[k - 1]) !== dk(e);
+    const ym = ymOf(e), today = e.start && e.start <= TODAY && TODAY <= (e.end || e.start);
+    h += `<tr class="${e.done ? "done" : ""} ${clLate(e) ? "late" : ""} ${e.start && agmDate() === e.start ? "agm" : ""} ${today ? "today" : ""} ${CL.picked.has(e.id) ? "picked" : ""}" data-cl-row="${esc(e.id)}">
+      <td class="pk ex"><input type="checkbox" data-cl-pick="${esc(e.id)}" ${CL.picked.has(e.id) ? "checked" : ""} aria-label="선택"></td>
+      ${firstYM ? `<td class="y" rowspan="${span(k, ymOf)}">${ym ? ym.slice(0, 4) + "년" : ""}</td><td class="m" rowspan="${span(k, ymOf)}">${ym ? +ym.slice(5) + "월" : "미정"}</td>` : ""}
+      ${firstD ? `<td class="d" rowspan="${span(k, dk)}">${esc(clDateText(e))}</td>` : ""}
+      <td class="t">${clHl(e.title)}</td><td class="org">${clHl(e.org)}</td><td class="memo">${clHl(e.memo)}</td><td class="g">${clDetailHtml(e.detail)}</td>
+      <td class="ok"><input type="checkbox" data-cl-check="${esc(e.id)}" ${e.done ? "checked" : ""} aria-label="완료">${e.done ? '<span class="okt">ok</span>' : ""}${e.done && e.doneBy ? `<small>${esc(e.doneBy)}</small>` : ""}</td>
+      <td class="ow ex">${e.owner ? clHl(e.owner) : '<span class="none">-</span>'}</td>
+      <td class="ed ex"><button class="edit-btn" data-cl-edit="${esc(e.id)}" title="수정/삭제" aria-label="수정">✎</button></td></tr>`;
+  });
+  return bar + `<div class="cl-sheet"><h3>${esc(sheet)}</h3><div class="cl-sheet-scroll"><table class="cl-xl"><thead><tr>
+      <th class="pk ex"><input type="checkbox" data-cl-pickall ${allOn ? "checked" : ""} title="보이는 일정 모두 선택" aria-label="모두 선택"></th>
+      <th colspan="3">일&nbsp;&nbsp;&nbsp;&nbsp;자</th><th>내&nbsp;&nbsp;&nbsp;&nbsp;용</th><th>관련기관</th><th>비&nbsp;&nbsp;고</th><th>기타 유의사항</th><th>완료여부</th><th class="ex">담당자</th><th class="ex"></th></tr></thead>
+    <tbody>${h || `<tr><td colspan="11" class="empty">해당하는 일정이 없습니다.</td></tr>`}</tbody></table></div>
+    <div class="cl-foot">* 일정 미정의 경우 확정시 수정 반영합니다.</div></div>`;
+}
+const agmDate = () => { const a = CL.items.find((e) => e.ms === "정기주주총회" && e.start); return a ? a.start : ""; };
 
 // ───────── 입력 창 ─────────
 function clForm(item, date) {
@@ -176,7 +231,10 @@ function clForm(item, date) {
       <label>구분<select name="cat">${CL_CATS.map((c) => `<option ${c === e.cat ? "selected" : ""}>${c}</option>`).join("")}</select></label>
       <label>관련기관<input name="org" value="${esc(e.org || "")}" maxlength="60"></label>
     </div>
-    <label>비고<input name="memo" value="${esc(e.memo || "")}" maxlength="100" placeholder="예: D-2주간전"></label>
+    <div class="row2">
+      <label>담당자<input name="owner" list="clOwnerList2" value="${esc(e.owner || "")}" maxlength="30" autocomplete="off">${clNameList("clOwnerList2")}</label>
+      <label>비고<input name="memo" value="${esc(e.memo || "")}" maxlength="100" placeholder="예: D-2주간전"></label>
+    </div>
     <label>기타 유의사항<textarea name="detail" rows="3" maxlength="1000">${esc(e.detail || "")}</textarea></label>
     <div class="form-actions"><button type="button" class="btn" data-close>취소</button><button class="btn primary" type="submit">저장</button></div>
     ${item ? deleteRow("일정") : ""}
@@ -188,8 +246,9 @@ function clForm(item, date) {
       const title = v.title.trim(); if (!title) return;
       if (v.end && v.start && v.end < v.start) { toast("종료일이 시작일보다 빠릅니다."); return; }
       const dated = !!v.start;
-      const data = { ...(item || { src: "manual", by: userName(), ord: 1e6 + Date.now() % 1e6 }), title, cat: v.cat, org: v.org.trim(), memo: v.memo.trim(), detail: v.detail.trim(),
-        start: dated ? v.start : null, end: dated ? v.end || v.start : null, dateNote: dated ? "" : (item && item.dateNote) || "미정" };
+      const data = { ...(item || { src: "manual", by: userName(), ord: 1e6 + Date.now() % 1e6 }), title, cat: v.cat, org: v.org.trim(), owner: v.owner.trim(), memo: v.memo.trim(), detail: v.detail.trim(),
+        start: dated ? v.start : null, end: dated ? v.end || v.start : null, dateNote: dated ? "" : (item && item.dateNote) || "미정",
+        month: dated ? v.start.slice(0, 7) : (item && item.month) || "" };
       busy(f, true);
       try { await clSave(data, item && item.id); closeModal(); toast("저장했습니다."); if (dated) { CL.month = data.start.slice(0, 7); CL.sel = data.start; } }
       catch (e2) { console.error(e2); toast("저장하지 못했습니다."); busy(f, false); }
@@ -271,18 +330,19 @@ function clUploadForm() {
         pv.innerHTML = `<div class="up-summary">
           <p><b>${esc(res.sheet || file.name)}</b></p>
           <p>일정 <b>${res.items.length}건</b>${und ? ` (일정 미정 ${und}건)` : ""} · 완료 표시 ${dn}건</p>
-          ${oldExcel.length ? `<p class="hint">이전에 올린 엑셀 일정 ${oldExcel.length}건은 이 파일로 <b>교체</b>됩니다. 같은 내용의 일정은 사이트에서 체크한 완료 표시가 유지됩니다.${manual ? ` 직접 추가한 ${manual}건은 그대로 둡니다.` : ""}</p>` : ""}
+          ${oldExcel.length ? `<p class="hint">이전에 올린 엑셀 일정 ${oldExcel.length}건은 이 파일로 <b>교체</b>됩니다. 같은 내용의 일정은 사이트에서 체크한 완료 표시와 담당자가 유지됩니다.${manual ? ` 직접 추가한 ${manual}건은 그대로 둡니다.` : ""}</p>` : ""}
           </div>
           <div class="form-actions"><button type="button" class="btn primary" id="clGo">등록하기</button></div>`;
         $("#clGo", card).onclick = async (e2) => {
           const btn = e2.target; btn.disabled = true; btn.textContent = "등록 중…";
           try {
-            const prev = new Map(oldExcel.filter((e) => e.done).map((e) => [e.title.replace(/\s/g, ""), e]));
+            const prev = new Map(oldExcel.filter((e) => e.done || e.owner).map((e) => [e.title.replace(/\s/g, ""), e]));
             const ops = [];
             for (const e of oldExcel) ops.push(["del", e.id]);
             for (const it of res.items) {
               const p = prev.get(it.title.replace(/\s/g, ""));
-              if (p && !it.done) Object.assign(it, { done: true, doneBy: p.doneBy || "", doneAt: p.doneAt || 0 });
+              if (p && p.done && !it.done) Object.assign(it, { done: true, doneBy: p.doneBy || "", doneAt: p.doneAt || 0 });
+              if (p && p.owner) it.owner = p.owner;
               ops.push(["add", await clPayload({ ...it, by: userName() })]);
             }
             for (let i = 0; i < ops.length; i += 400) {
@@ -305,6 +365,28 @@ function setMode(mode) {
   S.mode = mode;
   render(); window.scrollTo({ top: 0 });
 }
+// 목록에서 선택한 일정들의 담당자를 한 번에 지정 (빈 값 = 지우기)
+async function clAssign(owner) {
+  if (!requireName()) return;
+  const list = CL.items.filter((e) => CL.picked.has(e.id));
+  if (!list.length) return;
+  if (owner === null) { toast("담당자 이름을 입력해 주세요."); $("#clOwner") && $("#clOwner").focus(); return; }
+  const before = list.map((e) => [e, e.owner]);
+  list.forEach((e) => (e.owner = owner));
+  render();
+  try {
+    for (let i = 0; i < list.length; i += 400) {
+      const b = db.batch();
+      for (const e of list.slice(i, i + 400)) b.set(db.collection("items").doc(e.id), await clPayload(e));
+      await b.commit();
+    }
+    CL.picked.clear(); render();
+    toast(owner ? `${list.length}건의 담당자를 ${owner}(으)로 지정했습니다.` : `${list.length}건의 담당자를 지웠습니다.`);
+  } catch (err) {
+    console.error(err); before.forEach(([e, o]) => (e.owner = o)); render();
+    toast("저장하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+  }
+}
 function wireClosing() {
   CL.view = store("clView") || "cal"; CL.sel = TODAY;
   document.addEventListener("click", (ev) => {
@@ -315,6 +397,10 @@ function wireClosing() {
     if ((el = t.closest("[data-cl-add]"))) { clForm(null, el.dataset.clAdd || ""); return; }
     if (t.closest("[data-cl-upload]")) { clUploadForm(); return; }
     if ((el = t.closest("[data-cl-edit]"))) { ev.preventDefault(); clForm(CL.items.find((x) => x.id === el.dataset.clEdit)); return; }
+    if (t.closest("[data-cl-assign]")) { const v = $("#clOwner").value.trim(); clAssign(v || null); return; }
+    if (t.closest("[data-cl-unassign]")) { clAssign(""); return; }
+    if (t.closest("[data-cl-unpick]")) { CL.picked.clear(); render(); return; }
+    if (t.closest("[data-cl-qclear]")) { CL.q = ""; render(); $("#clSearch").focus(); return; }
     if ((el = t.closest("[data-cl-view]"))) { CL.view = el.dataset.clView; store("clView", CL.view); render(); return; }
     if ((el = t.closest("[data-cl-month]"))) {
       CL.month = el.dataset.clMonth;
@@ -329,9 +415,30 @@ function wireClosing() {
       if (window.innerWidth <= 1100) $(".cl-side").scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });
+  let shiftDown = false;
+  document.addEventListener("click", (ev) => { if (ev.target.matches && ev.target.matches("[data-cl-pick]")) shiftDown = ev.shiftKey; }, true);
+  document.addEventListener("dblclick", (ev) => {
+    if (S.mode !== "closing" || ev.target.closest("input,button,a")) return;
+    const row = ev.target.closest("[data-cl-row]");
+    if (row) { window.getSelection && window.getSelection().removeAllRanges(); clForm(CL.items.find((x) => x.id === row.dataset.clRow)); }
+  });
+  document.addEventListener("input", (ev) => { if (ev.target.id === "clSearch") { CL.q = ev.target.value.trim(); render(); } });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.target.id === "clSearch" && ev.key === "Escape") { CL.q = ""; render(); $("#clSearch").focus(); }
+    if (ev.target.id === "clOwner" && ev.key === "Enter") { ev.preventDefault(); const v = ev.target.value.trim(); clAssign(v || null); }
+  });
   document.addEventListener("change", async (ev) => {
     const t = ev.target;
     if (t.matches("[data-cl-undone]")) { CL.undone = t.checked; render(); return; }
+    if (t.matches("[data-cl-pick]")) {
+      const id = t.dataset.clPick, ids = $$("[data-cl-pick]").map((x) => x.dataset.clPick);
+      let range = [id];
+      if (shiftDown && CL.lastPick && ids.includes(CL.lastPick)) { const a = ids.indexOf(CL.lastPick), b = ids.indexOf(id); range = ids.slice(Math.min(a, b), Math.max(a, b) + 1); }
+      shiftDown = false;
+      range.forEach((x) => (t.checked ? CL.picked.add(x) : CL.picked.delete(x)));
+      CL.lastPick = id; render(); return;
+    }
+    if (t.matches("[data-cl-pickall]")) { $$("[data-cl-pick]").forEach((x) => (t.checked ? CL.picked.add(x.dataset.clPick) : CL.picked.delete(x.dataset.clPick))); render(); return; }
     if (!t.matches("[data-cl-check]")) return;
     if (!requireName()) { t.checked = !t.checked; return; }
     const it = CL.items.find((x) => x.id === t.dataset.clCheck); if (!it) return;
