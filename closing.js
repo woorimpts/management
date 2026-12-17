@@ -76,9 +76,6 @@ function renderClosing() {
       <button class="btn closing-btn on" data-cl-toggle title="다시 누르면 업무 달력으로 돌아갑니다">📊 결산·주총 일정 <span class="x">✕</span></button>
       <button class="btn primary" data-cl-add>+ 결산 일정 추가</button>
       <button class="btn" data-cl-upload>📤 결산 엑셀 업로드</button>
-    </div>
-    <div class="cl-head">
-      <h2>📊 ${esc(sheet)}</h2>
       <div class="cl-pills">
         ${agm ? `<span class="pill agm" title="${esc(agm.title)}">주총 ${agm.start >= TODAY ? "D-" + clDays(TODAY, agm.start) : "완료"} <small>${mdw(agm.start)}</small></span>` : ""}
         <span class="pill">완료 <b>${done}</b>/${all.length}<i class="pbar"><i style="width:${all.length ? (done / all.length) * 100 : 0}%"></i></i></span>
