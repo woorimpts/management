@@ -11,7 +11,7 @@
 const CL_CATS = ["결산", "감사", "세무", "이사회", "공시", "주총", "배당"];
 const CL_KEY = new Set(["공시", "이사회", "주총"]); // 달력에서 진하게
 // app.js 보다 먼저 읽히므로 app.js 값(store, TODAY)은 wireClosing()에서 채움
-const CL = { items: [], loaded: false, view: "cal", month: "", sel: "", cats: new Set(), undone: false, lateOnly: false, picked: new Set(), lastPick: "", q: "" }; // picked = 목록에서 선택한 일정 id, q = 검색어
+const CL = { items: [], loaded: false, view: "list", month: "", sel: "", cats: new Set(), undone: false, lateOnly: false, picked: new Set(), lastPick: "", q: "" }; // picked = 목록에서 선택한 일정 id, q = 검색어
 
 // ───────── 저장 ─────────
 function subscribeClosing() {
@@ -85,7 +85,7 @@ function renderClosing() {
         ${late || CL.lateOnly ? `<button class="pill warn ${CL.lateOnly ? "on" : ""}" data-cl-late title="누르면 기한 지난 미완료 일정만 보기 / 다시 누르면 전체">기한 지남 <b>${late}</b>${CL.lateOnly ? " ✕" : ""}</button>` : ""}
         <span class="pill">7일 내 <b>${week}</b></span>
       </div>
-      <div class="seg cl-seg"><button data-cl-view="cal" class="${CL.view === "cal" ? "on" : ""}">달력</button><button data-cl-view="list" class="${CL.view === "list" ? "on" : ""}">목록</button></div>
+      <div class="seg cl-seg"><button data-cl-view="list" class="${CL.view === "list" ? "on" : ""}">목록</button><button data-cl-view="cal" class="${CL.view === "cal" ? "on" : ""}">달력</button></div>
     </div>
     ${ms.length ? `<div class="cl-ms">${ms.map((e) => `<button class="ms ${e.done || e.start < TODAY ? "past" : ""} ${e === nextMs ? "next" : ""}" data-cl-go="${e.start}" title="${esc(e.title)}"><b>${md(e.start)}</b> ${esc(e.ms)}${e === nextMs ? ` <em>D-${clDays(TODAY, e.start)}</em>` : e.done ? " ✓" : ""}</button>`).join('<i class="arr">›</i>')}</div>` : ""}
     <div class="cl-tools">
@@ -363,6 +363,7 @@ function clUploadForm() {
 // ───────── 이벤트 ─────────
 function setMode(mode) {
   S.mode = mode;
+  if (mode === "closing") CL.view = "list"; // 결산 화면은 항상 목록(엑셀 형식)부터, 달력은 골라서 보기
   render(); window.scrollTo({ top: 0 });
 }
 // 목록에서 선택한 일정들의 담당자를 한 번에 지정 (빈 값 = 지우기)
@@ -388,7 +389,7 @@ async function clAssign(owner) {
   }
 }
 function wireClosing() {
-  CL.view = store("clView") || "cal"; CL.sel = TODAY;
+  CL.sel = TODAY;
   document.addEventListener("click", (ev) => {
     const t = ev.target; let el;
     if (t.closest("#modal")) return;
@@ -401,7 +402,7 @@ function wireClosing() {
     if (t.closest("[data-cl-unassign]")) { clAssign(""); return; }
     if (t.closest("[data-cl-unpick]")) { CL.picked.clear(); render(); return; }
     if (t.closest("[data-cl-qclear]")) { CL.q = ""; render(); $("#clSearch").focus(); return; }
-    if ((el = t.closest("[data-cl-view]"))) { CL.view = el.dataset.clView; store("clView", CL.view); render(); return; }
+    if ((el = t.closest("[data-cl-view]"))) { CL.view = el.dataset.clView; render(); return; }
     if ((el = t.closest("[data-cl-month]"))) {
       CL.month = el.dataset.clMonth;
       CL.sel = CL.month === TODAY.slice(0, 7) ? TODAY : (CL.items.filter((e) => e.start && e.start.startsWith(CL.month)).map((e) => e.start).sort()[0] || CL.month + "-01");
