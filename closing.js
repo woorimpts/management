@@ -76,6 +76,8 @@ function renderClosing() {
       <button class="btn closing-btn on" data-cl-toggle title="다시 누르면 업무 달력으로 돌아갑니다">📊 결산·주총 일정 <span class="x">✕</span></button>
       <button class="btn primary" data-cl-add>+ 결산 일정 추가</button>
       <button class="btn" data-cl-upload>📤 결산 엑셀 업로드</button>
+      <div class="search-box cl-search ${CL.q ? "has" : ""}"><span class="s-ic" aria-hidden="true">🔍</span><input id="clSearch" type="search" value="${esc(CL.q)}" placeholder="결산 일정 검색 (내용·담당자·기관·비고)" autocomplete="off" aria-label="결산 일정 검색"><button class="s-x" type="button" data-cl-qclear aria-label="검색 지우기">✕</button></div>
+        <label class="switch"><input type="checkbox" data-cl-undone ${CL.undone ? "checked" : ""}><span>미완료만 보기</span></label>
       <div class="cl-pills">
         ${agm ? `<span class="pill agm" title="${esc(agm.title)}">주총 ${agm.start >= TODAY ? "D-" + clDays(TODAY, agm.start) : "완료"} <small>${mdw(agm.start)}</small></span>` : ""}
         <span class="pill">완료 <b>${done}</b>/${all.length}<i class="pbar"><i style="width:${all.length ? (done / all.length) * 100 : 0}%"></i></i></span>
@@ -83,15 +85,6 @@ function renderClosing() {
         <span class="pill">7일 내 <b>${week}</b></span>
       </div>
       <div class="seg cl-seg"><button data-cl-view="list" class="${CL.view === "list" ? "on" : ""}">목록</button><button data-cl-view="cal" class="${CL.view === "cal" ? "on" : ""}">달력</button></div>
-    </div>
-    ${ms.length ? `<div class="cl-ms">${ms.map((e) => `<button class="ms ${e.done || e.start < TODAY ? "past" : ""} ${e === nextMs ? "next" : ""}" data-cl-go="${e.start}" title="${esc(e.title)}"><b>${md(e.start)}</b> ${esc(e.ms)}${e === nextMs ? ` <em>D-${clDays(TODAY, e.start)}</em>` : e.done ? " ✓" : ""}</button>`).join('<i class="arr">›</i>')}</div>` : ""}
-    <div class="cl-tools">
-      <div class="chips">${`<button class="chip ${CL.cats.size ? "" : "on"}" data-cl-cat="">전체 <small>${all.length}</small></button>` +
-        CL_CATS.map((c) => `<button class="chip ${CL.cats.has(c) ? "on" : ""}" data-cl-cat="${c}" style="--c:${clColor(c)}"><i></i>${c} <small>${all.filter((e) => e.cat === c).length}</small></button>`).join("")}</div>
-      <div class="cl-tools-r">
-        <div class="search-box cl-search ${CL.q ? "has" : ""}"><span class="s-ic" aria-hidden="true">🔍</span><input id="clSearch" type="search" value="${esc(CL.q)}" placeholder="결산 일정 검색 (내용·담당자·기관·비고)" autocomplete="off" aria-label="결산 일정 검색"><button class="s-x" type="button" data-cl-qclear aria-label="검색 지우기">✕</button></div>
-        <label class="switch"><input type="checkbox" data-cl-undone ${CL.undone ? "checked" : ""}><span>미완료만 보기</span></label>
-      </div>
     </div>
     ${CL.q ? `<div class="cl-qinfo">🔍 ‘${esc(CL.q)}’ 검색 결과 <b>${all.filter(clVis).length}건</b> <small>(전체 기간)</small></div>` : ""}`;
 
