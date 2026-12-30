@@ -27,6 +27,19 @@ const dow = (s) => new Date(s + "T00:00").getDay();
 const mdw = (s) => `${md(s)}(${WEEK[dow(s)]})`;
 const period = (a, b) => (!a ? "" : !b || a === b ? mdw(a) : `${mdw(a)} ~ ${mdw(b)}`);
 const stripNum = (t) => String(t ?? "").replace(/^(?:\d+\s*[.)]\s*|\d+\s+)+/, "");
+// 공휴일(빨간날) — 해마다 추가. 임시공휴일이 지정되면 여기에 넣으면 됨
+const HOLIDAYS = {
+  "2026-01-01": "신정", "2026-02-16": "설날 연휴", "2026-02-17": "설날", "2026-02-18": "설날 연휴", "2026-03-01": "삼일절", "2026-03-02": "대체공휴일",
+  "2026-05-05": "어린이날", "2026-05-24": "부처님오신날", "2026-05-25": "대체공휴일", "2026-06-03": "지방선거", "2026-06-06": "현충일",
+  "2026-08-15": "광복절", "2026-08-17": "대체공휴일", "2026-09-24": "추석 연휴", "2026-09-25": "추석", "2026-09-26": "추석 연휴",
+  "2026-10-03": "개천절", "2026-10-05": "대체공휴일", "2026-10-09": "한글날", "2026-12-25": "성탄절",
+  "2027-01-01": "신정", "2027-02-06": "설날 연휴", "2027-02-07": "설날", "2027-02-08": "설날 연휴", "2027-02-09": "대체공휴일",
+  "2027-03-01": "삼일절", "2027-05-05": "어린이날", "2027-05-13": "부처님오신날", "2027-06-06": "현충일",
+  "2027-08-15": "광복절", "2027-08-16": "대체공휴일", "2027-09-14": "추석 연휴", "2027-09-15": "추석", "2027-09-16": "추석 연휴",
+  "2027-10-03": "개천절", "2027-10-04": "대체공휴일", "2027-10-09": "한글날", "2027-10-11": "대체공휴일",
+  "2027-12-25": "성탄절", "2027-12-27": "대체공휴일",
+};
+const holiTag = (ds) => (HOLIDAYS[ds] ? `<span class="hname" title="${HOLIDAYS[ds]}">${HOLIDAYS[ds]}</span>` : "");
 const isISO = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
 
 function store(key, val) {
@@ -463,7 +476,7 @@ function renderCalendar() {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const ds = iso(d);
     const out = d.getMonth() !== m - 1;
-    const cls = ["cell", out && "out", ds === TODAY && "today", ds === S.sel && "sel", d.getDay() === 0 && "sun", d.getDay() === 6 && "sat"].filter(Boolean).join(" ");
+    const cls = ["cell", out && "out", ds === TODAY && "today", ds === S.sel && "sel", d.getDay() === 0 && "sun", d.getDay() === 6 && "sat", HOLIDAYS[ds] && "holi"].filter(Boolean).join(" ");
     if (out) { html += `<div class="${cls}"><div class="dhead"><span class="dnum">${d.getDate()}</span></div></div>`; continue; }
     const list = dayEntries(ds).sort((a, b) => taskRank(a) - taskRank(b));
     const vacs = dayVacs(ds);
@@ -489,7 +502,7 @@ function renderCalendar() {
     const hidden = list.length - Math.min(list.length, budget) + (pers.length - pShow.length);
     const more = hidden > 0 ? `<div class="more" title="누르면 오른쪽에 이 날 업무가 모두 나옵니다. 거기서 끌어 옮길 수 있습니다">+${hidden}건 더보기</div>` : "";
     const dots = `<div class="dots">${vacs.length ? '<i class="vac"></i>' : ""}${pers.slice(0, 3).map((p) => `<i class="me" style="--c:${personColor(p.name)}"></i>`).join("")}${list.slice(0, 7).map((e) => `<i style="--c:${color(e.task.dept)}" class="${isDone(e.id) ? "done" : ""}"></i>`).join("")}</div>`;
-    html += `<div class="${cls}${ds === Q.flash && Date.now() < Q.flashUntil ? " flash" : ""}" data-date="${ds}"><div class="dhead"><span class="dnum">${d.getDate()}</span>${count}</div>${vacHtml}${chips}${pChips}${more}${dots}</div>`;
+    html += `<div class="${cls}${ds === Q.flash && Date.now() < Q.flashUntil ? " flash" : ""}" data-date="${ds}"><div class="dhead"><span class="dnum">${d.getDate()}</span>${holiTag(ds)}${count}</div>${vacHtml}${chips}${pChips}${more}${dots}</div>`;
   }
   $("#calGrid").innerHTML = html;
 }

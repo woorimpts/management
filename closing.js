@@ -114,8 +114,8 @@ function clCalendar() {
     if (d.getMonth() !== mo - 1) { grid += `<div class="ccell out"><span class="dn">${d.getDate()}</span></div>`; continue; }
     const ev = clOnDay(ds).sort((a, b) => CL_KEY.has(b.cat) - CL_KEY.has(a.cat));
     const dn = ev.filter((e) => e.done).length;
-    grid += `<div class="ccell ${ds === TODAY ? "today" : ""} ${ds === CL.sel ? "sel" : ""} ${d.getDay() === 0 ? "sun" : d.getDay() === 6 ? "sat" : ""}" data-cl-day="${ds}">
-      <div class="dh"><span class="dn">${d.getDate()}</span>${ev.length ? `<span class="cnt ${ev.some(clLate) ? "late" : dn === ev.length ? "all" : ""}">${dn}/${ev.length}</span>` : ""}</div>
+    grid += `<div class="ccell ${ds === TODAY ? "today" : ""} ${ds === CL.sel ? "sel" : ""} ${d.getDay() === 0 ? "sun" : d.getDay() === 6 ? "sat" : ""} ${HOLIDAYS[ds] ? "holi" : ""}" data-cl-day="${ds}">
+      <div class="dh"><span class="dn">${d.getDate()}</span>${holiTag(ds)}${ev.length ? `<span class="cnt ${ev.some(clLate) ? "late" : dn === ev.length ? "all" : ""}">${dn}/${ev.length}</span>` : ""}</div>
       ${ev.slice(0, 4).map((e) => `<div class="ev ${e.done ? "done" : ""} ${clLate(e) ? "late" : ""} ${CL_KEY.has(e.cat) ? "key" : ""}" style="--c:${clColor(e.cat)}" title="${esc(e.cat + " · " + e.title)}">${e.start !== ds ? "↳ " : ""}${esc(e.title)}</div>`).join("")}
       ${ev.length > 4 ? `<div class="more">+${ev.length - 4}건 더보기</div>` : ""}</div>`;
   }
