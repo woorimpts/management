@@ -717,7 +717,10 @@ body.closing-mode .wrap { padding-top: 10px; }
 
 /* ── 장기 업무 (3일 이상) : 넓은 화면에서는 왼쪽 공백에, 기존 화면은 살짝 오른쪽으로 ── */
 /* 장기 업무 칸 너비: 화면에 남는 공백만큼 220px ~ 340px 사이로 늘어남 (달력은 그대로) */
-main.wrap.has-long { --lpw: clamp(220px, calc(100vw - 1490px), 340px); max-width: calc(1440px + var(--lpw) + 16px); padding-left: calc(var(--lpw) + 32px); position: relative; }
+:root { --lpw: clamp(220px, calc(100vw - 1490px), 340px); }
+/* 상단 제목줄도 아래 화면(장기 업무 칸 포함)과 같은 폭으로 맞춤 → 제목이 장기 업무 칸과 왼쪽 줄이 맞음 */
+body.has-long .top-inner { max-width: calc(1440px + var(--lpw) + 16px); }
+main.wrap.has-long { max-width: calc(1440px + var(--lpw) + 16px); padding-left: calc(var(--lpw) + 32px); position: relative; }
 .long-panel { position: absolute; left: 16px; top: 16px; bottom: 16px; width: var(--lpw); }
 .lp-box { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
 .lp-box h3 { margin: 0; padding: 9px 12px; font-size: 13px; background: var(--surface-2); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 1; }
@@ -741,6 +744,7 @@ main.wrap.has-long { --lpw: clamp(220px, calc(100vw - 1490px), 340px); max-width
 .cell.lhl { box-shadow: inset 0 0 0 2px var(--hc); }
 @media (max-width: 1300px) {
   main.wrap.has-long { max-width: 1440px; padding-left: 16px; }
+  body.has-long .top-inner { max-width: 1440px; }
   .long-panel { position: static; width: auto; margin-bottom: 12px; }
   .lp-box { position: static; max-height: none; }
   .lp-list { display: flex; flex-wrap: wrap; }

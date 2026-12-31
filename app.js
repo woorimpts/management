@@ -521,6 +521,7 @@ function renderLong() {
   const box = $("#longPanel");
   const on = S.mode === "main" && S.view === "calendar";
   $("main.wrap").classList.toggle("has-long", on);
+  document.body.classList.toggle("has-long", on);
   box.hidden = !on;
   if (!on) return;
   const ms = S.month + "-01", me = S.month + "-31";
