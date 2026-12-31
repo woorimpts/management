@@ -539,8 +539,8 @@ function renderLong() {
       <div class="lp-meta"><span>${md(e.start)} ~ ${md(e.end)}</span>${dd}</div></div>`;
   }).join("");
   box.innerHTML = `<div class="lp-box"><h3>📌 장기 업무 <small>${list.length}건</small></h3>
-    <div class="lp-list">${rows || '<div class="lp-empty">이번 달 장기 업무가 없습니다.</div>'}</div>
     <label class="lp-ft"><input type="checkbox" id="longInCell" ${S.longInCell ? "checked" : ""}> 달력 칸에도 보기</label>
+    <div class="lp-list">${rows || '<div class="lp-empty">이번 달 장기 업무가 없습니다.</div>'}</div>
     <div class="lp-hint">${LONG_DAYS}일 이상 걸리는 업무는 달력 칸 대신 여기에 모아 보여 줍니다. 누르면 기간이 달력에 표시됩니다.</div></div>`;
 }
 
