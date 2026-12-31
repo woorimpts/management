@@ -768,8 +768,16 @@ main.wrap.has-long { max-width: calc(1440px + var(--lpw) + 16px); padding-left: 
 .lp-box h3 small { margin-left: auto; }
 .btn.lp-open { height: 30px; font-size: 12.5px; padding: 0 11px; }
 .news-box b b, .news-box p b { display: inline; margin: 0; padding: 0; font-size: inherit; }
-.btn.lp-open { color: var(--muted); }
-.btn.lp-open.folded { color: var(--text); border-color: #e0c98a; background: #fff8e6; }
+.btn.lp-open { color: var(--text); border-color: #e0c98a; background: #fff8e6; }
+/* 접었을 때: 장기 업무 칸이 있던 왼쪽 자리에 좁은 세로 '펼치기' 탭 (기존 화면 배치는 그대로) */
+.long-panel.folded { position: fixed; top: 76px; bottom: auto; left: max(8px, calc((100vw - 1440px) / 2 - 44px)); width: 36px; z-index: 5; }
+.lp-tab { width: 36px; padding: 10px 0; border: 1px solid #e0c98a; background: #fff8e6; border-radius: 10px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.lp-tab span { writing-mode: vertical-rl; letter-spacing: 1px; }
+.lp-tab b { font-size: 10px; color: var(--muted); }
+.lp-tab:hover { border-color: var(--accent); }
+@media (min-width: 1530px) { .btn.lp-open { display: none !important; } }
+@media (max-width: 1529px) { .long-panel.folded { display: none !important; } }
 .lp-nm span { flex: 1; }
 .lp-ed { flex: none; margin: -2px -4px 0 0; width: 22px; height: 22px; font-size: 12px; opacity: 0; }
 .lp-it:hover .lp-ed, .lp-ed:focus { opacity: 1; }
