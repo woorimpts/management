@@ -529,8 +529,11 @@ function renderLong() {
   const list = entries().filter((e) => isLongE(e) && e.start <= me && e.end >= ms && deptOk(e.task.dept) && !(S.hideDone && isDone(e.id)))
     .sort((a, b) => isDone(a.id) - isDone(b.id) || a.end.localeCompare(b.end) || a.start.localeCompare(b.start));
   const ob = $("#longOpen");
-  ob.hidden = !(cal && S.longFold);
-  ob.textContent = `📌 장기 업무 ${list.length}건 펼치기`;
+  // 접기·펼치기는 같은 자리(달력 위 '휴가 보기' 왼쪽) 버튼 하나로
+  ob.hidden = !cal;
+  ob.classList.toggle("folded", S.longFold);
+  ob.textContent = S.longFold ? `📌 장기 업무 ${list.length}건 펼치기` : "◀ 장기 업무 접기";
+  ob.title = S.longFold ? "왼쪽에 장기 업무 칸을 다시 펼칩니다" : "접으면 예전처럼 장기 업무가 달력 칸에 표시됩니다";
   if (!on) { S.longPick = ""; return; }
   if (S.longPick && !list.some((e) => e.id === S.longPick)) S.longPick = "";
   const rows = list.map((e) => {
@@ -544,7 +547,7 @@ function renderLong() {
       <div class="lp-pg"><i style="width:${(done ? 100 : (past / tot) * 100).toFixed(1)}%"></i></div>
       <div class="lp-meta"><span>${md(e.start)} ~ ${md(e.end)}</span>${dd}</div></div>`;
   }).join("");
-  box.innerHTML = `<div class="lp-box"><h3>📌 장기 업무 <small>${list.length}건</small><button class="lp-fold" data-long-fold title="접으면 예전처럼 장기 업무가 달력 칸에 표시됩니다">◀ 접기</button></h3>
+  box.innerHTML = `<div class="lp-box"><h3>📌 장기 업무 <small>${list.length}건</small></h3>
     <label class="lp-ft"><input type="checkbox" id="longInCell" ${S.longInCell ? "checked" : ""}> 달력 칸에도 보기</label>
     <div class="lp-list">${rows || '<div class="lp-empty">이번 달 장기 업무가 없습니다.</div>'}</div>
     <div class="lp-hint">${LONG_DAYS}일 이상 걸리는 업무는 달력 칸 대신 여기에 모아 보여 줍니다. 누르면 기간이 달력에 표시됩니다.</div></div>`;
@@ -1799,7 +1802,7 @@ const NEWS = { from: "2026-12-31", to: "2027-01-04", key: "news-long", title: "�
   body: "3일 이상 걸리는 업무는 이제 달력 칸 대신 <b>왼쪽 '📌 장기 업무' 칸</b>에 모아 보여 줍니다.<br>" +
     "· 기간, 진행 막대, 남은 날(D-day)이 보이고 체크박스로 바로 완료할 수 있습니다.<br>" +
     "· 업무를 누르면 그 기간이 달력에 테두리로 표시됩니다.<br>" +
-    "· '달력 칸에도 보기'를 켜면 칸에도 함께 나오고, <b>'◀ 접기'</b>를 누르면 예전 화면으로 돌아갑니다." };
+    "· '달력 칸에도 보기'를 켜면 칸에도 함께 나오고, 달력 위 <b>'◀ 장기 업무 접기'</b>를 누르면 예전 화면으로 돌아갑니다(같은 자리에서 다시 펼치기)." };
 function showNews() {
   if (TODAY < NEWS.from || TODAY > NEWS.to || store(NEWS.key) === "1") return;
   const box = document.createElement("div");

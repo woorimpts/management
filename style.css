@@ -768,3 +768,5 @@ main.wrap.has-long { max-width: calc(1440px + var(--lpw) + 16px); padding-left: 
 .lp-box h3 small { margin-left: auto; }
 .btn.lp-open { height: 30px; font-size: 12.5px; padding: 0 11px; }
 .news-box b b, .news-box p b { display: inline; margin: 0; padding: 0; font-size: inherit; }
+.btn.lp-open { color: var(--muted); }
+.btn.lp-open.folded { color: var(--text); border-color: #e0c98a; background: #fff8e6; }
