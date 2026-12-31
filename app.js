@@ -152,7 +152,8 @@ const S = {
   mode: "main", // main = 업무 달력, closing = 결산·주총 일정(closing.js). 사이트를 열면 항상 업무 달력부터
   sel: TODAY,
   longInCell: store("longInCell") === "1", // 장기 업무를 달력 칸에도 보일지
-  longPick: "", // 왼쪽 장기 업무 목록에서 고른 업무 (달력에 기간 테두리 표시)
+  longPick: "",
+  longFold: store("longFold") === "1", // 장기 업무 칸 접기 (접으면 예전 화면처럼 달력 칸에 표시) // 왼쪽 장기 업무 목록에서 고른 업무 (달력에 기간 테두리 표시)
 };
 // 업무 검색 상태
 const Q = { text: "", flash: "", flashUntil: 0 };
@@ -487,7 +488,7 @@ function renderCalendar() {
     const lhl = !out && pk && pk.start <= ds && ds <= pk.end;
     const cls = ["cell", out && "out", ds === TODAY && "today", ds === S.sel && "sel", d.getDay() === 0 && "sun", d.getDay() === 6 && "sat", HOLIDAYS[ds] && "holi", lhl && "lhl"].filter(Boolean).join(" ");
     if (out) { html += `<div class="${cls}"><div class="dhead"><span class="dnum">${d.getDate()}</span></div></div>`; continue; }
-    const list = dayEntries(ds).filter((e) => S.longInCell || !isLongE(e)).sort((a, b) => taskRank(a) - taskRank(b));
+    const list = dayEntries(ds).filter((e) => S.longInCell || S.longFold || !isLongE(e)).sort((a, b) => taskRank(a) - taskRank(b));
     const vacs = dayVacs(ds);
     const doneN = list.filter((e) => isDone(e.id)).length;
     const lateN = list.filter(isLate).length;
@@ -519,14 +520,18 @@ function renderCalendar() {
 // 왼쪽 공백의 '장기 업무' 칸: 이번 달에 걸친 3일 이상 업무 (기간·진행 막대·남은 날)
 function renderLong() {
   const box = $("#longPanel");
-  const on = S.mode === "main" && S.view === "calendar";
+  const cal = S.mode === "main" && S.view === "calendar";
+  const on = cal && !S.longFold;
   $("main.wrap").classList.toggle("has-long", on);
   document.body.classList.toggle("has-long", on);
   box.hidden = !on;
-  if (!on) return;
   const ms = S.month + "-01", me = S.month + "-31";
   const list = entries().filter((e) => isLongE(e) && e.start <= me && e.end >= ms && deptOk(e.task.dept) && !(S.hideDone && isDone(e.id)))
     .sort((a, b) => isDone(a.id) - isDone(b.id) || a.end.localeCompare(b.end) || a.start.localeCompare(b.start));
+  const ob = $("#longOpen");
+  ob.hidden = !(cal && S.longFold);
+  ob.textContent = `📌 장기 업무 ${list.length}건 펼치기`;
+  if (!on) { S.longPick = ""; return; }
   if (S.longPick && !list.some((e) => e.id === S.longPick)) S.longPick = "";
   const rows = list.map((e) => {
     const done = isDone(e.id), tot = spanDays(e.start, e.end);
@@ -539,7 +544,7 @@ function renderLong() {
       <div class="lp-pg"><i style="width:${(done ? 100 : (past / tot) * 100).toFixed(1)}%"></i></div>
       <div class="lp-meta"><span>${md(e.start)} ~ ${md(e.end)}</span>${dd}</div></div>`;
   }).join("");
-  box.innerHTML = `<div class="lp-box"><h3>📌 장기 업무 <small>${list.length}건</small></h3>
+  box.innerHTML = `<div class="lp-box"><h3>📌 장기 업무 <small>${list.length}건</small><button class="lp-fold" data-long-fold title="접으면 예전처럼 장기 업무가 달력 칸에 표시됩니다">◀ 접기</button></h3>
     <label class="lp-ft"><input type="checkbox" id="longInCell" ${S.longInCell ? "checked" : ""}> 달력 칸에도 보기</label>
     <div class="lp-list">${rows || '<div class="lp-empty">이번 달 장기 업무가 없습니다.</div>'}</div>
     <div class="lp-hint">${LONG_DAYS}일 이상 걸리는 업무는 달력 칸 대신 여기에 모아 보여 줍니다. 누르면 기간이 달력에 표시됩니다.</div></div>`;
@@ -1669,6 +1674,10 @@ function wireEvents() {
       S.dept = S.dept === d && d !== "all" ? "all" : d;
       store("dept", S.dept); render(); return;
     }
+    if (t.closest("[data-long-fold]")) {
+      S.longFold = !S.longFold; store("longFold", S.longFold ? "1" : "0");
+      render(); return;
+    }
     if ((el = t.closest("[data-long-pick]")) && !t.matches("input")) {
       const id = el.dataset.longPick;
       S.longPick = S.longPick === id ? "" : id;
@@ -1786,18 +1795,20 @@ function wireChat() {
 }
 
 // ───────── 새 기능 안내 (정해진 날짜에만, 닫으면 이 기기에서는 다시 안 뜸) ─────────
-const NEWS = { date: "2026-12-03", key: "news-search", title: "🔍 업무 검색 기능이 추가되었습니다",
-  body: "오른쪽 위 검색창에 키워드를 입력하면 보고 있는 달의 업무 중 업무명·담당자·부서·비고·세부 항목에 그 단어가 들어간 업무를 찾아 줍니다.<br>결과를 누르면 달력의 그 날짜로 이동합니다." };
+const NEWS = { from: "2026-12-31", to: "2027-01-04", key: "news-long", title: "📌 장기 업무 칸이 생겼습니다",
+  body: "3일 이상 걸리는 업무는 이제 달력 칸 대신 <b>왼쪽 '📌 장기 업무' 칸</b>에 모아 보여 줍니다.<br>" +
+    "· 기간, 진행 막대, 남은 날(D-day)이 보이고 체크박스로 바로 완료할 수 있습니다.<br>" +
+    "· 업무를 누르면 그 기간이 달력에 테두리로 표시됩니다.<br>" +
+    "· '달력 칸에도 보기'를 켜면 칸에도 함께 나오고, <b>'◀ 접기'</b>를 누르면 예전 화면으로 돌아갑니다." };
 function showNews() {
-  if (TODAY !== NEWS.date || store(NEWS.key) === "1") return;
+  if (TODAY < NEWS.from || TODAY > NEWS.to || store(NEWS.key) === "1") return;
   const box = document.createElement("div");
   box.className = "news-box"; box.setAttribute("role", "status");
   box.innerHTML = `<button class="news-x" aria-label="닫기">✕</button><b>${NEWS.title}</b><p>${NEWS.body}</p>
-    <div class="news-actions"><button class="small-btn" data-news-try>검색해 보기</button><button class="small-btn primary" data-news-ok>확인</button></div>`;
+    <div class="news-actions"><button class="small-btn primary" data-news-ok>확인</button></div>`;
   const close = () => { store(NEWS.key, "1"); box.remove(); };
   box.querySelector(".news-x").onclick = close;
   box.querySelector("[data-news-ok]").onclick = close;
-  box.querySelector("[data-news-try]").onclick = () => { close(); $("#searchInput").focus(); };
   document.body.appendChild(box);
 }
 

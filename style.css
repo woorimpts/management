@@ -761,3 +761,10 @@ main.wrap.has-long { max-width: calc(1440px + var(--lpw) + 16px); padding-left: 
 .lp-it.done:hover { opacity: .75; }
 .lp-it.done .lp-nm { border-left-color: var(--line); }
 .lp-it.done .lp-pg i { background: var(--muted); }
+
+/* 장기 업무 칸 접기 / 펼치기 */
+.lp-fold { margin-left: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 500; }
+.lp-fold:hover { color: var(--accent); border-color: var(--accent); }
+.lp-box h3 small { margin-left: auto; }
+.btn.lp-open { height: 30px; font-size: 12.5px; padding: 0 11px; }
+.news-box b b, .news-box p b { display: inline; margin: 0; padding: 0; font-size: inherit; }
