@@ -752,3 +752,8 @@ main.wrap.has-long { --lpw: clamp(220px, calc(100vw - 1490px), 340px); max-width
 .lp-box::-webkit-scrollbar-track { background: transparent; }
 .lp-box::-webkit-scrollbar-thumb { background: #e3e6eb; border-radius: 3px; }
 .lp-box::-webkit-scrollbar-thumb:hover { background: #cfd4db; }
+/* 장기 업무: 완료된 업무는 흐리게 */
+.lp-it.done { opacity: .45; }
+.lp-it.done:hover { opacity: .75; }
+.lp-it.done .lp-nm { border-left-color: var(--line); }
+.lp-it.done .lp-pg i { background: var(--muted); }
