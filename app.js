@@ -536,7 +536,7 @@ function renderLong() {
   ob.textContent = `📌 장기 업무 ${list.length}건 펼치기`;
   if (cal && S.longFold) {
     S.longPick = "";
-    box.innerHTML = `<button class="lp-tab" data-long-fold title="장기 업무 칸 펼치기">📌<span>장기 업무 ${list.length}건</span><b>▶</b></button>`;
+    box.innerHTML = `<button class="lp-tab" data-long-fold title="장기 업무 칸 펼치기">📌<span>장기 업무 <em>${list.length}</em>건</span><b>▶</b></button>`;
     return;
   }
   if (!on) { S.longPick = ""; return; }
