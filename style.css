@@ -770,3 +770,6 @@ main.wrap.has-long { max-width: calc(1440px + var(--lpw) + 16px); padding-left: 
 .news-box b b, .news-box p b { display: inline; margin: 0; padding: 0; font-size: inherit; }
 .btn.lp-open { color: var(--muted); }
 .btn.lp-open.folded { color: var(--text); border-color: #e0c98a; background: #fff8e6; }
+.lp-nm span { flex: 1; }
+.lp-ed { flex: none; margin: -2px -4px 0 0; width: 22px; height: 22px; font-size: 12px; opacity: 0; }
+.lp-it:hover .lp-ed, .lp-ed:focus { opacity: 1; }

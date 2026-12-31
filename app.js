@@ -542,8 +542,8 @@ function renderLong() {
     const left = spanDays(TODAY, e.end) - 1;
     const dd = done ? '<span class="lp-ok">완료</span>' : left < 0 ? '<span class="lp-dd">지남</span>' : `<span class="lp-dd">${left ? "D-" + left : "D-day"}</span>`;
     const name = (e.sub ? stripNum(e.task.title) + " › " : "") + stripNum(e.title);
-    return `<div class="lp-it ${done ? "done" : ""} ${S.longPick === e.id ? "on" : ""}" style="--c:${color(e.task.dept)}" data-long-pick="${esc(e.id)}" title="${esc(e.task.dept + " · " + name + " · " + period(e.start, e.end))}\n누르면 달력에 기간이 표시됩니다">
-      <div class="lp-nm"><input type="checkbox" data-check="${esc(e.id)}" ${done ? "checked" : ""} title="완료 체크"><span>${esc(name)}</span></div>
+    return `<div class="lp-it ${done ? "done" : ""} ${S.longPick === e.id ? "on" : ""}" style="--c:${color(e.task.dept)}" data-long-pick="${esc(e.id)}" data-task-row="${esc(e.task.id)}" title="${esc(e.task.dept + " · " + name + " · " + period(e.start, e.end))}\n누르면 달력에 기간 표시 · 두 번 누르면(또는 ✎) 수정">
+      <div class="lp-nm"><input type="checkbox" data-check="${esc(e.id)}" ${done ? "checked" : ""} title="완료 체크"><span>${esc(name)}</span><button class="edit-btn lp-ed" data-edit-task="${esc(e.task.id)}" title="수정/삭제" aria-label="수정">✎</button></div>
       <div class="lp-pg"><i style="width:${(done ? 100 : (past / tot) * 100).toFixed(1)}%"></i></div>
       <div class="lp-meta"><span>${md(e.start)} ~ ${md(e.end)}</span>${dd}</div></div>`;
   }).join("");
