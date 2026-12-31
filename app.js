@@ -151,6 +151,8 @@ const S = {
   view: "calendar", // 업무 달력은 사이트를 열면 항상 달력형부터 (목록은 골라서 보기)
   mode: "main", // main = 업무 달력, closing = 결산·주총 일정(closing.js). 사이트를 열면 항상 업무 달력부터
   sel: TODAY,
+  longInCell: store("longInCell") === "1", // 장기 업무를 달력 칸에도 보일지
+  longPick: "", // 왼쪽 장기 업무 목록에서 고른 업무 (달력에 기간 테두리 표시)
 };
 // 업무 검색 상태
 const Q = { text: "", flash: "", flashUntil: 0 };
@@ -342,6 +344,10 @@ const pUrgent = (p) => !p.done && !!p.start && (p.end || p.start) <= TODAY;
 // 표시 순서: ① 깜빡이는 업무(오늘 마감·기한 지남, 미체크) ② 체크 안 한 업무 ③ 체크한 업무(맨 아래)
 const taskRank = (e) => (isUrgent(e) ? 0 : isDone(e.id) ? 2 : 1);
 const pRank = (p) => (pUrgent(p) ? 0 : p.done ? 2 : 1);
+// ── 장기 업무(3일 이상): 달력 칸 대신 왼쪽 '장기 업무' 칸에 모아 보기 ──
+const LONG_DAYS = 3;
+const spanDays = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5) + 1;
+const isLongE = (e) => spanDays(e.start, e.end) >= LONG_DAYS;
 const urgTag = (end) => `<b class="urg">${end < TODAY ? "지남" : "오늘"}</b>`;
 function checkables() {
   const out = [];
@@ -421,6 +427,7 @@ function render() {
   $("#listView").hidden = S.view !== "list";
   renderSummary();
   renderFilters();
+  renderLong();
   if (S.view === "calendar") { renderCalendar(); renderPanel(); renderPeople(); renderAllPersonal(); } else renderList();
   renderExtra();
   renderSearch();
@@ -472,13 +479,15 @@ function renderCalendar() {
   const last = new Date(y, m, 0);
   const cells = Math.ceil((first.getDay() + last.getDate()) / 7) * 7;
   let html = "";
+  const pk = S.longPick ? entries().find((e) => e.id === S.longPick) : null;
   for (let i = 0; i < cells; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const ds = iso(d);
     const out = d.getMonth() !== m - 1;
-    const cls = ["cell", out && "out", ds === TODAY && "today", ds === S.sel && "sel", d.getDay() === 0 && "sun", d.getDay() === 6 && "sat", HOLIDAYS[ds] && "holi"].filter(Boolean).join(" ");
+    const lhl = !out && pk && pk.start <= ds && ds <= pk.end;
+    const cls = ["cell", out && "out", ds === TODAY && "today", ds === S.sel && "sel", d.getDay() === 0 && "sun", d.getDay() === 6 && "sat", HOLIDAYS[ds] && "holi", lhl && "lhl"].filter(Boolean).join(" ");
     if (out) { html += `<div class="${cls}"><div class="dhead"><span class="dnum">${d.getDate()}</span></div></div>`; continue; }
-    const list = dayEntries(ds).sort((a, b) => taskRank(a) - taskRank(b));
+    const list = dayEntries(ds).filter((e) => S.longInCell || !isLongE(e)).sort((a, b) => taskRank(a) - taskRank(b));
     const vacs = dayVacs(ds);
     const doneN = list.filter((e) => isDone(e.id)).length;
     const lateN = list.filter(isLate).length;
@@ -502,9 +511,37 @@ function renderCalendar() {
     const hidden = list.length - Math.min(list.length, budget) + (pers.length - pShow.length);
     const more = hidden > 0 ? `<div class="more" title="누르면 오른쪽에 이 날 업무가 모두 나옵니다. 거기서 끌어 옮길 수 있습니다">+${hidden}건 더보기</div>` : "";
     const dots = `<div class="dots">${vacs.length ? '<i class="vac"></i>' : ""}${pers.slice(0, 3).map((p) => `<i class="me" style="--c:${personColor(p.name)}"></i>`).join("")}${list.slice(0, 7).map((e) => `<i style="--c:${color(e.task.dept)}" class="${isDone(e.id) ? "done" : ""}"></i>`).join("")}</div>`;
-    html += `<div class="${cls}${ds === Q.flash && Date.now() < Q.flashUntil ? " flash" : ""}" data-date="${ds}"><div class="dhead"><span class="dnum">${d.getDate()}</span>${holiTag(ds)}${count}</div>${vacHtml}${chips}${pChips}${more}${dots}</div>`;
+    html += `<div class="${cls}${ds === Q.flash && Date.now() < Q.flashUntil ? " flash" : ""}" data-date="${ds}"${lhl ? ` style="--hc:${color(pk.task.dept)}"` : ""}><div class="dhead"><span class="dnum">${d.getDate()}</span>${holiTag(ds)}${count}</div>${vacHtml}${chips}${pChips}${more}${dots}</div>`;
   }
   $("#calGrid").innerHTML = html;
+}
+
+// 왼쪽 공백의 '장기 업무' 칸: 이번 달에 걸친 3일 이상 업무 (기간·진행 막대·남은 날)
+function renderLong() {
+  const box = $("#longPanel");
+  const on = S.mode === "main" && S.view === "calendar";
+  $("main.wrap").classList.toggle("has-long", on);
+  box.hidden = !on;
+  if (!on) return;
+  const ms = S.month + "-01", me = S.month + "-31";
+  const list = entries().filter((e) => isLongE(e) && e.start <= me && e.end >= ms && deptOk(e.task.dept) && !(S.hideDone && isDone(e.id)))
+    .sort((a, b) => isDone(a.id) - isDone(b.id) || a.end.localeCompare(b.end) || a.start.localeCompare(b.start));
+  if (S.longPick && !list.some((e) => e.id === S.longPick)) S.longPick = "";
+  const rows = list.map((e) => {
+    const done = isDone(e.id), tot = spanDays(e.start, e.end);
+    const past = Math.max(0, Math.min(tot, spanDays(e.start, TODAY)));
+    const left = spanDays(TODAY, e.end) - 1;
+    const dd = done ? '<span class="lp-ok">완료</span>' : left < 0 ? '<span class="lp-dd">지남</span>' : `<span class="lp-dd">${left ? "D-" + left : "D-day"}</span>`;
+    const name = (e.sub ? stripNum(e.task.title) + " › " : "") + stripNum(e.title);
+    return `<div class="lp-it ${done ? "done" : ""} ${S.longPick === e.id ? "on" : ""}" style="--c:${color(e.task.dept)}" data-long-pick="${esc(e.id)}" title="${esc(e.task.dept + " · " + name + " · " + period(e.start, e.end))}\n누르면 달력에 기간이 표시됩니다">
+      <div class="lp-nm"><input type="checkbox" data-check="${esc(e.id)}" ${done ? "checked" : ""} title="완료 체크"><span>${esc(name)}</span></div>
+      <div class="lp-pg"><i style="width:${(done ? 100 : (past / tot) * 100).toFixed(1)}%"></i></div>
+      <div class="lp-meta"><span>${md(e.start)} ~ ${md(e.end)}</span>${dd}</div></div>`;
+  }).join("");
+  box.innerHTML = `<div class="lp-box"><h3>📌 장기 업무 <small>${list.length}건</small></h3>
+    <div class="lp-list">${rows || '<div class="lp-empty">이번 달 장기 업무가 없습니다.</div>'}</div>
+    <label class="lp-ft"><input type="checkbox" id="longInCell" ${S.longInCell ? "checked" : ""}> 달력 칸에도 보기</label>
+    <div class="lp-hint">${LONG_DAYS}일 이상 걸리는 업무는 달력 칸 대신 여기에 모아 보여 줍니다. 누르면 기간이 달력에 표시됩니다.</div></div>`;
 }
 
 function checkInfo(id) {
@@ -1631,6 +1668,11 @@ function wireEvents() {
       S.dept = S.dept === d && d !== "all" ? "all" : d;
       store("dept", S.dept); render(); return;
     }
+    if ((el = t.closest("[data-long-pick]")) && !t.matches("input")) {
+      const id = el.dataset.longPick;
+      S.longPick = S.longPick === id ? "" : id;
+      render(); return;
+    }
     if ((el = t.closest("[data-view]"))) { S.view = el.dataset.view; store("view", S.view); render(); return; }
     if (t.closest(".task-chip") && !t.matches("input")) ev.preventDefault();
     const cell = t.closest(".cell[data-date]");
@@ -1649,6 +1691,10 @@ function wireEvents() {
   document.addEventListener("submit", (ev) => { if (ev.target.id === "memberForm") { ev.preventDefault(); addMember(ev.target); } });
 
   $("#hideDone").addEventListener("change", (e) => { S.hideDone = e.target.checked; store("hideDone", S.hideDone ? "1" : "0"); render(); });
+  document.addEventListener("change", (e) => {
+    if (e.target.id !== "longInCell") return;
+    S.longInCell = e.target.checked; store("longInCell", S.longInCell ? "1" : "0"); render();
+  });
   $("#showVac").addEventListener("change", (e) => { S.showVac = e.target.checked; store("showVac", S.showVac ? "1" : "0"); render(); });
   const si = $("#searchInput");
   si.addEventListener("input", () => setSearch(si.value));
